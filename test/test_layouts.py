@@ -1,3 +1,4 @@
+import pytest
 from qtstrap import (
     CHBoxLayout,
     CVBoxLayout,
@@ -10,6 +11,7 @@ from qtpy.QtCore import (
 )
 from qtpy.QtWidgets import (
     QLabel,
+    QVBoxLayout,
     QWidget,
     QPushButton,
 )
@@ -152,3 +154,64 @@ def test_cgridlayout_helper_params():
         layout.add(vbox, 5, 0, 1, 2)
 
     assert len(get_children(widget)) == 9
+
+
+# --- P2-11 regression tests ----------------------------------------------------
+
+
+def test_csplitter_qlayout_parent_hosts_via_shim(qtbot):
+    """P2-11(a): CSplitter parented to a raw QLayout must be hosted through a
+    throwaway QWidget shim, not silently leaked."""
+    from qtstrap import CSplitter
+
+    host = QWidget()
+    raw_layout = QVBoxLayout(host)
+
+    splitter = CSplitter(raw_layout, orientation='horizontal')
+    splitter.add(QLabel('a'))
+    splitter.add(QLabel('b'))
+
+    holder = splitter._layout_parent_holder
+    # shim widget lands in the raw layout
+    assert raw_layout.indexOf(holder) != -1
+    # shim widget carries the splitter in its own layout
+    assert holder.layout() is not None
+    assert holder.layout().count() == 1
+    assert holder.layout().itemAt(0).widget() is splitter
+
+
+def test_csplitter_rejects_unsupported_parent(qtbot):
+    """P2-11(a): a parent of an unknown type fails loudly instead of
+    silently producing a floating splitter."""
+    from qtstrap import CSplitter
+
+    with pytest.raises(TypeError):
+        CSplitter(object(), orientation='horizontal')
+
+
+def test_cformlayout_rejects_bare_string():
+    """P2-11(b): add('hello') must raise TypeError (str is a Sequence and would
+    otherwise fan out into addRow('h','e','l','l','o'))."""
+    widget = QWidget()
+    layout = CFormLayout(widget)
+    with pytest.raises(TypeError):
+        layout.add('hello')
+
+
+def test_context_layout_getattr_guarded():
+    """P2-11(c): accessing _stack/next_layout via __getattr__ before assignment
+    must raise AttributeError, not recursively delegate."""
+    layout = CVBoxLayout()
+    with pytest.raises(AttributeError):
+        layout.__getattr__('_stack')
+    with pytest.raises(AttributeError):
+        layout.__getattr__('next_layout')
+
+
+def test_context_layout_init_assigns_stack_first():
+    """P2-11(c): _stack and next_layout exist even before parent-handling runs,
+    so the bootstrap order can't trigger recursion through __getattr__."""
+    layout = CVBoxLayout()
+    assert hasattr(layout, '_stack')
+    assert layout._stack == []
+    assert layout.next_layout is None

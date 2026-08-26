@@ -1,6 +1,6 @@
 ---
 type: plan
-status: accepted
+status: active
 tags: [plan, bugfix, code-review]
 keywords: [qtstrap, bugfix, code-review, plan, 2026-07]
 summary: Bugfix plan documenting code review findings for qtstrap as of July 2026.
@@ -28,6 +28,36 @@ Line numbers are as of `25f30b6` and may drift; anchor on the quoted code, not t
   any other change lands.
 - `test/test_layouts.py` has two stub tests (`test_splitter`, `test_scrollarea`)
   that are just `pass` — P0-3 lives exactly in that gap. Fill them as part of P0-3.
+
+---
+
+## Implementation status (updated 2026-08-25)
+
+| Item | Status | Commit / Notes |
+|------|--------|----------------|
+| P0-1 portable mode | ✅ done | `d03216c` |
+| P0-2 use_async flag | ✅ done | `11bc29f` |
+| P0-3 PersistentCScrollArea | ✅ done | `7110086` — splitter/scrollarea test stubs filled |
+| P0-4 timer threading | ✅ done | `5a19ab5` — used `QMetaObject.invokeMethod` (PySide6/Handler.emit name conflict); main-thread guard added |
+| P0-5 batch insert | ✅ done | `77f7919` — prepared statements, PRAGMA fix, chunking deleted |
+| P1-6 LogRecord mutation | ✅ done | subsumed by P0-5 (`77f7919`) |
+| P1-7 LogMonitorWidget polls | ✅ done | `010cd37` — visibility moved to widget, `_is_visible` init fixed |
+| P1-8 root logger level | ✅ done | `fcfd5d7` — `level` param defaults to `DEBUG` |
+| P1-9 excepthook innermost frame | ✅ done | `fcfd5d7` |
+| P1-12 regex crash | ✅ done | `1e9fb1f` |
+| P1-13 CommandRegistry init | ✅ done | `1e9fb1f` |
+| P1-17 Adapter.kill() | ✅ done | `1e9fb1f` — signal-to-signal connect, test assertions restored |
+| P2-14 model/view desync | ✅ done | `8445783` — unregister on destroyed, rowCount uses sorted_commands, center_on_parent guard, mutable→instance attr |
+| **P2-10 singleton** | ❌ open | `singleton.py` still returns `getinstance` (function replaces class). `_singleton_wrapper` marker added for StatusBar discovery — preserve this contract when rewriting. |
+| **P2-11(a) CSplitter QLayout parent** | ✅ done | implemented as the shim (QWidget hosted in the raw layout, splitter added to it), with a `TypeError` for unsupported parents; regression test in `test/test_layouts.py::test_csplitter_qlayout_parent_hosts_via_shim` |
+| **P2-11(b) CFormLayout string guard** | ✅ done | `layouts.py` `CFormLayout.add()` raises `TypeError` on a bare string; test in `test_cformlayout_rejects_bare_string` |
+| **P2-11(c) `__getattr__` recursion guard** | ✅ done | `_stack`/`next_layout` initialized first in `ContextLayout.__init__` and guarded in `__getattr__`; tests in `test_context_layout_getattr_guarded` / `test_context_layout_init_assigns_stack_first` |
+| **P2-11(d) PersistentCSplitter save storm** | ✅ done | debounced QSettings write via single-shot `QTimer` + `aboutToQuit` |
+| **P2-11(e) delete diagnostic** | ✅ done | `log_monitor_diagnostic.py` removed from repo root |
+| **P2-11(f) version-compare** | informational | downstream (Stagehand); deferred to utilities plan move |
+| **P2-15 scene tree** | ❌ open | `scene_tree.py` — `inverse` class-level, `destroyed.connect` commented out, `itemAt` no None check, unconnected context-menu actions |
+| **P2-16 settings_model** | ❌ open | `settings_model.py` — `model_state` keyed by `cls.__name__` (collision risk); `PydanticUndefined` fallback unhandled |
+| **P2-16 themes.py** | ❌ open | see theming-guide §4.2 — fusion/unpolish; minimal patch or full theming-guide rewrite |
 
 ---
 
@@ -760,6 +790,14 @@ def test_singleton():
 ## P2-11: Assorted small fixes
 
 Each of these is a few lines. File: `src/qtstrap/widgets/layouts.py` unless noted.
+
+> **Deferred (out of scope for the (a)–(e) fixes): constructor-logic consolidation.**
+> The `ContextLayout` / `CFormLayout` / `CSplitter` / `CScrollArea` constructors
+> duplicate margins-normalization, orientation-normalization, and the
+> parent-type `isinstance` chain. Extracting a shared `_init_context_layout()`
+> (or per-branch handler) is justified by the repetition, but it is its own unit
+> of work with its own tests — do not fold it into P2-11; it would make the
+> bugfix neither a clean fix nor a clean refactor.
 
 ### (a) `CSplitter` silently ignores QLayout parents
 

@@ -5,9 +5,11 @@ from qtstrap.utils.call_later import call_later
 from qtpy.QtCore import (
     QMargins,
     QSettings,
+    QTimer,
     Qt,
 )
 from qtpy.QtWidgets import (
+    QApplication,
     QFormLayout,
     QGridLayout,
     QHBoxLayout,
@@ -101,6 +103,9 @@ class ContextLayout(ContextLayoutBase):
         align: AlignmentType = None,
         **kwargs,
     ):
+        self._stack: list[ContextLayoutBase] = []
+        self.next_layout: ContextLayoutBase | None = None
+
         if isinstance(parent, QMainWindow):
             # a layout can't be added directly to a QMainWindow, because it requires a "centralWidget"
             # we can use a throwaway QWidget as a shim
@@ -131,10 +136,9 @@ class ContextLayout(ContextLayoutBase):
         if align in alignments:
             self.setAlignment(alignments[align])
 
-        self._stack: list[ContextLayoutBase] = []
-        self.next_layout: ContextLayoutBase | None = None
-
     def __getattr__(self, name: str):
+        if name in ('_stack', 'next_layout'):
+            raise AttributeError(name)
         return getattr(self._layout, name)
 
     @property
@@ -296,6 +300,12 @@ class CFormLayout(ContextLayout, QFormLayout):
             self._layout.addRow(a, b)
             return b
 
+        if isinstance(a, str):
+            raise TypeError(
+                'CFormLayout.add() requires a (label, field) pair, a dict of pairs, or addRow(label, field) — '
+                f'got a bare string {a!r}'
+            )
+
         if isinstance(a, Sequence):
             if isinstance(a[0], (str, QWidget, QLayout)):
                 self._layout.addRow(*a)
@@ -332,8 +342,16 @@ class CSplitter(QSplitter, ContextLayoutBase):
             super().__init__(orientation, **kwargs)
             parent.add(self)
         elif isinstance(parent, QLayout):
-            # TODO: implement this
-            pass
+            super().__init__(orientation, **kwargs)
+            self._layout_parent_holder = QWidget()
+            parent.addWidget(self._layout_parent_holder)
+            CHBoxLayout(self._layout_parent_holder, margins=0).add(self)
+        elif parent is None:
+            pass  # standalone construction
+        else:
+            raise TypeError(
+                f'CSplitter parent must be QWidget, ContextLayoutBase, QLayout, or None, got {type(parent).__name__}'
+            )
 
         if margins is not None:
             if isinstance(margins, tuple):
@@ -386,7 +404,21 @@ class PersistentCSplitter(CSplitter, ContextLayoutBase):
         super().__init__(parent, **kwargs)
         self.name: str = name
 
-        self.splitterMoved.connect(lambda: QSettings().setValue(self.name, self.saveState()))
+        # splitterMoved fires per-pixel during a drag; debounce so we don't
+        # rewrite QSettings on every pixel. Save once shortly after the user
+        # pauses, and once more at application quit to catch mid-drag closes.
+        self._save_timer = QTimer(self)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.setInterval(250)
+        self._save_timer.timeout.connect(self._save_state)
+
+        self.splitterMoved.connect(lambda *_: self._save_timer.start())
+        if QApplication.instance() is not None:
+            QApplication.instance().aboutToQuit.connect(self._save_state)
+
+    def _save_state(self) -> None:
+        self._save_timer.stop()
+        QSettings().setValue(self.name, self.saveState())
 
     def restore_state(self):
         if state := QSettings().value(self.name, None):
