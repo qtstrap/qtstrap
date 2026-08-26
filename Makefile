@@ -40,10 +40,6 @@ tests:
 coverage:
 	$(VENV_PYTHON) -m pytest --cov
 
-.PHONY: docs
-docs:
-	$(VENV_PYTHON) build_docs.py
-
 # remove build artifacts
 clean:
 	-$(RM) build

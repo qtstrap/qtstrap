@@ -30,5 +30,3 @@ nav:
       - Command Palette: extras/command_palette.md
       - Log Monitor: extras/log_monitor.md
       - Styles: extras/styles.md
-  - API Reference:
-    - api/*
