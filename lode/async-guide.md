@@ -48,12 +48,9 @@ Two Python-specific reasons promises fit better here:
    inert object, and forgetting to `await`/`create_task` it means it silently never
    runs. This is the asyncio ecosystem's #1 footgun. JS-style promises are eager —
    calling the function starts the work. `promisify` imports that eagerness: a
-   promisified function can be connected **directly to a Qt signal** and it just
-   works, because the call itself schedules the task:
-
-   ```python
-   button.clicked.connect(obs.refresh_scenes)   # works; no await, no wrapper
-   ```
+   promisified function is safe to invoke from a plain Qt slot because the call
+   itself schedules the task. (It cannot be connected *implicitly* via the signal
+   — see "what the probes established" below.)
 
 2. **Combinators.** Signal composition is Qt's genuine weak spot. "Fire when all
    three of these finish" or "first of these wins" requires hand-rolled counters
@@ -74,7 +71,7 @@ copied in.
 
 > `async`/`await` syntax is allowed **only inside service objects** (the "island").
 > Everything a service exposes is a promisified method. The rest of the app
-> consumes promises with `.then/.catch` or connects them to signals, and never
+> consumes promises with `.then/.catch` (or via `connect_async`, below), and never
 > writes `await`.
 
 This keeps the blast radius of asyncio at exactly one class per integration, the
@@ -138,7 +135,61 @@ qasync'`) rather than break the package for other bindings.
 
 Proposed module contents, each with rationale and edge cases.
 
+### What the probes established (2026-08-25)
+
+Before this guide was written, "a promisified function connects directly to a
+signal" was asserted from reading `promisio`, not measured. Probes against the
+installed PySide6 6.7 (scripts in `lode/tmp/probe_*.py`) established:
+
+| Connection form | Python-level? | Reaches a `connect`-patch mechanism? |
+|---|---|---|
+| `sig.connect(fn)` | yes | yes |
+| `sig(fn)` / `@sig` decorator | yes — **only via qtstrap's `SignalInstance.__call__` patch** | yes when qtstrap is imported. **Pure PySide6 raises `TypeError: native Qt signal instance 'clicked' is not callable.`** The sugar is qtstrap's, not Qt's. |
+| `QWidget(sig=fn)` constructor kwarg (PySide6 ≥ 6.5) | **no** — handled inside Shiboken C++ | **no** — cannot be intercepted by any Python-level mechanism |
+| `functools.partial(fn)` | yes | **yes** — partial exposes `__wrapped__` and Python 3.13's `inspect.iscoroutinefunction` unwraps it, so partials are detectable |
+| plain-decorated wrappers | yes | **no** — only `functools`-based wrappers preserve detection; a plain decorator silently hides the coroutine |
+| C++-internal `QMetaObject` connects | no | never |
+
+Consequences:
+
+- **The `SignalInstance.connect` monkeypatch cannot be made correct.** It covers
+  the explicit `.connect()` path, but it cannot reach the constructor path
+  (C++ inside Shiboken), and the `@signal`/`signal(fn)` sugar it was assumed to
+  cover turned out to be a separate qtstrap patch (`__call__`), not Qt behavior
+  at all. The remaining detection failure mode — wrappers that don't preserve
+  `__wrapped__` — fails silently (unawaited coroutine, no exception, no log
+  line), which is the worst possible bug in a GUI callback.
+- **The patch is therefore removed** (it lived in `qt.py`, added 2026-08-23 in
+  347729b alongside the decorator sugar and the async test suite). What replaces
+  it is an *explicit, named* entry point; see §3.0.
+- **Constructor-kwarg connects remain sync-only.** Document that handing an
+  `async def` to `QPushButton(clicked=...)` connects the raw coroutine function
+  and silently no-ops on click. Users doing async work reach for `connect_async`
+  or `then` instead.
+
+### 3.0 `connect_async` — the explicit entry point
+
+What the patch was trying to provide, without the magic:
+
+```python
+from qtstrap.extras.promise import connect_async
+
+connect_async(button.clicked, obs.refresh_scenes)   # promisifies if coroutine
+```
+
+Semantically: if the slot is a coroutine function, wrap with `promisify` and
+connect the wrapper; otherwise connect unchanged (identical to `.connect`).
+The value is **validation, not keystroke savings**: passing something that is
+not callable or not a coroutine it understands raises immediately, instead of
+failing silently at emit time the way the patched `.connect` did.
+
+This is the *only* documented way to attach async handlers to signals. Qt's
+other connection paths (decorator sugar, constructor kwargs, C++ connects) are
+untouched and behave exactly as they do without qtstrap — which is the
+"gradual, opt-in" boundary rule applied to the interface itself.
+
 ### 3.1 The vendored core
+
 
 `extras/promise/_promisio.py` — vendored copy, untouched.
 `extras/promise/__init__.py` — re-exports `Promise`, `promisify`, plus the
@@ -508,3 +559,7 @@ byte-for-byte today's behavior.
 7. Promises consumed by widgets get `owned_by(promise, widget)`.
 8. `dialog.open()` + await/then, never `dialog.exec()` from async-adjacent code.
 9. Vendor promisio; don't fork it.
+10. Async handlers attach to signals through `connect_async(signal, fn)`
+    (§"what the probes established"). Qt's native connection paths — decorator
+    sugar, constructor kwargs, C++ connects — are never intercepted, and
+    constructor-kwarg connects are sync-only by binding design.

@@ -1,12 +1,15 @@
-"""Tests for the async signal/slot integration — promisify + qasync.
+"""Tests for the async promise layer — promisify + qasync.
 
 These tests verify that:
-1. Sync handlers pass through _smart_connect with zero behavioral change
-2. Async handlers connected via .connect() are eagerly scheduled as tasks
-3. wait_for_signal resolves with signal arguments
-4. Promise combinators (all/race/any) work under qasync
-5. owned_by cancels a promise when the owner QObject is destroyed
-6. promisify wraps both sync and async functions correctly
+1. Signals remain awaitable via a single-shot connect wrapper (no monkeypatching)
+2. wait_for_signal resolves with signal arguments
+3. Promise combinators (all/race/any) work under qasync
+4. owned_by cancels a promise when the owner QObject is destroyed
+5. promisify wraps both sync and async functions correctly
+
+(The previous _smart_connect monkeypatch tests were removed with the patch on
+2026-08-25; async handler attachment is now the explicit connect_async entry
+point — see lode/async-guide.md, "what the probes established" and §3.0.)
 """
 import asyncio
 import sys
@@ -53,63 +56,43 @@ def qapp(qtbot):
     yield qtbot
 
 
-# --- Section 1: _smart_connect passthrough ---
+# --- Section 1: Signals are awaitable without monkeypatching ---
 
 
-def test_sync_handler_passes_through(qtbot):
-    """Sync signal handlers should work identically with _smart_connect."""
+def test_signal_is_awaitable():
+    """A Qt signal can be awaited via a thin single-shot wrapper, proving the
+    connect path doesn't need a SignalInstance patch for async ergonomics."""
+    button = QPushButton()
     received = []
 
-    button = QPushButton()
-    button.clicked.connect(lambda: received.append('clicked'))
+    class AwaitableSignal:
+        def __init__(self, signal):
+            self._signal = signal
 
-    qtbot.mouseClick(button, Qt.LeftButton)
-    assert received == ['clicked']
+        def __await__(self):
+            loop = asyncio.get_event_loop()
+            future = loop.create_future()
 
+            def _on(*args):
+                self._signal.disconnect(_on)
+                if not future.done():
+                    future.set_result(args[0] if len(args) == 1 else args if args else None)
 
-# --- Section 2: Async handler via .connect() ---
-
-
-def test_async_handler_runs():
-    """An async def connected to a signal should run as a task under qasync."""
-    label = QLabel('before')
-
-    async def on_click():
-        await asyncio.sleep(0.01)
-        label.setText('after')
-
-    button = QPushButton()
-    button.clicked.connect(on_click)
+            self._signal.connect(_on)
+            return future.__await__()
 
     async def main():
-        button.click()
-        await asyncio.sleep(0.1)
-        assert label.text() == 'after'
+        async def waiter():
+            received.append(await AwaitableSignal(button.clicked))
+
+        async def clicker():
+            await asyncio.sleep(0.02)
+            button.click()
+
+        await asyncio.gather(waiter(), clicker())
 
     run_async(main)
-
-
-def test_async_handler_with_arguments():
-    """Async handler should receive signal arguments."""
-    results = []
-
-    class Emitter(QObject):
-        sig = Signal(int, str)
-
-    emitter = Emitter()
-
-    async def handler(num, text):
-        await asyncio.sleep(0.01)
-        results.append((num, text))
-
-    emitter.sig.connect(handler)
-
-    async def main():
-        emitter.sig.emit(42, 'hello')
-        await asyncio.sleep(0.1)
-        assert results == [(42, 'hello')]
-
-    run_async(main)
+    assert received == [None]
 
 
 # --- Section 3: wait_for_signal ---
