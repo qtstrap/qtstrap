@@ -227,7 +227,16 @@
 - a completion model
 - an input validator
 - an input mask</p>
-<p>The user's input or selection is returned to you via a callback.</p>
+<p><code>palette.open(cb=handler, ...)</code> calls <code>handler</code> once with the accepted text or selection. Dismissal doesn't call it.</p>
+<p>With a running Qt-integrated asyncio loop, you can ask several questions in sequence:</p>
+<pre><code class="language-py">async def program_device(palette, processors, programmers, serial_validator):
+    processor = await palette.pick(processors, placeholder='Processor')
+    programmer = await palette.pick(programmers, placeholder='Programmer')
+    serial = await palette.input(placeholder='Serial number', validator=serial_validator)
+    return processor, programmer, serial
+</code></pre>
+<p><code>pick</code> takes an iterable of labels and returns the selected label, not the search text. <code>input</code> accepts a Qt <code>validator</code>, <code>mask</code>, or native <code>completer</code>. Both accept <code>prompt</code> (initial text) and <code>placeholder</code> (hint). Invalid input stays open.</p>
+<p>The palette handles one question at a time. Escape, closing the window, losing activation, or replacing an unanswered prompt cancels the await with <code>asyncio.CancelledError</code>, so the next step won't run. Cancelling the caller also dismisses its question. An accepted empty string is a valid answer, not cancellation.</p>
 <p>Installing the <code>CommandPalette</code> and defining <code>Command</code>s:</p>
 <pre><code class="language-py">from qtstrap import *
 from qtstrap.extras.command_palette import CommandPalette, Command
