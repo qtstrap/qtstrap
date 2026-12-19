@@ -115,9 +115,16 @@ def _highlight_sections(self, prefix, value):
 
 ### Current state
 
-`accept()` calls `self.callback(result)` once and dismisses. There's no way
-for the callback to say "show another prompt" without re-invoking the palette
-from scratch (which flickers and loses context).
+Sequential questions are supported via `await palette.pick(labels)` and
+`await palette.input(...)` on the Qt-integrated asyncio loop. See
+[the usage example](../../docs/extras/command_palette.md). Each call owns one
+answer; dismissing or replacing the question cancels that await. Callbacks
+remain available without asyncio. `accept()` dismisses before invoking the
+saved callback, including `registry.execute` for command mode only.
+
+The callback-return proposal below is **not implemented**. The remaining
+UX question is whether to keep the window visible between stages rather
+than hiding and showing it again.
 
 ### Desired behavior (VSCode parity)
 
@@ -170,10 +177,9 @@ the dialog.
 
 ### Current state
 
-`validator=` is passed to `QLineEdit.setValidator()`. The QLineEdit shows
-native validation feedback (a yellow outline on some platforms), but the
-palette doesn't prevent `accept()` on invalid input — pressing Enter returns
-the invalid text to the callback.
+`accept()` checks `QLineEdit.hasAcceptableInput()` for both callback and
+awaitable prompts, including input masks. Invalid input stays open. Custom
+visual feedback is still a proposal.
 
 ### Desired behavior
 
