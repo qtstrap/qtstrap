@@ -77,6 +77,8 @@
     <ul class="current">
     <li class="toctree-l3"><a class="reference internal" href="#features">Features:</a>
     </li>
+    <li class="toctree-l3"><a class="reference internal" href="#contextual-actions">Contextual actions</a>
+    </li>
     <li class="toctree-l3"><a class="reference internal" href="#as-an-input-method">As an input method</a>
     </li>
     </ul>
@@ -118,9 +120,22 @@
 <p>Like VSCode/Sublime Text, but in your application.</p>
 <h2 id="features">Features:</h2>
 <ul>
-<li>Register <code>Command</code>s from anywhere in your application</li>
+<li>Discover the focused widget's actions and its ancestors' actions up to the window</li>
+<li>Register global <code>Command</code>s from anywhere in your application</li>
 <li>Supports qtstrap's global light/dark mode</li>
 </ul>
+<h2 id="contextual-actions">Contextual actions</h2>
+<p>Associate the launcher with the window: <code>self.addAction(self.command_palette.action)</code>.
+Ctrl+Shift+P captures the focus path before the palette takes focus. No separate
+palette registration is needed for <code>Page</code> methods marked <code>@action</code> or for ordinary
+<code>QAction</code>s added with <code>widget.addAction(...)</code>.</p>
+<p>Search includes the page or widget label. Among matches, the closest scope comes
+first, then usage and name within that scope. Global commands follow the window.
+The same action on two widgets appears once; two actions called Find remain separate.
+Checked state and shortcuts are shown alongside the label. Hidden or disabled
+actions, separators, submenus and the launcher are omitted. If the selected action
+disappears or becomes disabled while the palette is open, accepting won't trigger
+another command in its place. Qt still resolves keyboard shortcuts independently.</p>
 <h2 id="as-an-input-method">As an input method</h2>
 <p>Call <code>CommandPalette.open()</code> to open the palette as a highly configurable input method.</p>
 <p>It supports:
@@ -150,6 +165,7 @@ class MainWindow(BaseMainWindow):
         super().__init__(parent=parent)
 
         self.command_palette = CommandPalette(self)
+        self.addAction(self.command_palette.action)
 
         self.commands = [
             Command('Quit Application', triggered=self.close, shortcut='Ctrl+Q'),
