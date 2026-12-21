@@ -202,26 +202,26 @@ Replaces `MainTabWidget` + `TabBar` + `StagehandPage`. The drag/reorder,
 context menu, and save/load logic is Stagehand-agnostic — it operates on
 the `Page` interface, not on Stagehand's action system.
 
-### Split panels: explicitly out of scope
+### SplitCanvas — implemented, opt-in
 
-VSCode-style split editor areas (drag tabs between splits, drop-to-split
-overlays, nested splitters, tear-off floating windows) are NOT in the chassis.
-The interaction edges — drag thresholds, drop target highlighting, tab
-tear-off vs reorder, empty split cleanup, focus management, resize during
-drag, keyboard navigation, platform-specific DnD semantics — are each small
-in code but enormous in edge cases. A quarter-polished implementation would
-feel broken where it matters most.
+`from qtstrap.chassis import SplitCanvas` for a single-window split editor.
+`TabPanel` remains the standalone one-strip primitive. The split canvas owns
+only gestures starting on its tab bars; content widgets keep their own drag
+handlers. No floating windows, cross-canvas transfer or arbitrary docking.
 
-Worse, a split manager that owns the interaction edges would impose
-constraints on tab contents — wrapping or intercepting them for focus and
-drag management. That violates the chassis principle: the content owns
-itself, the framework provides a slot.
+The live Qt tree is the layout: binary QSplitters with TabPanel leaves.
+Drag to a strip to insert, center to append, edge to split; Escape cancels.
+Moving reparents the same widget without calling its removal hook. Closing
+or moving the last tab out of a group promotes its sibling; one empty root
+stays usable. `add` and `create_page` use `active_panel`; for explicit
+placement call `move_page(page, target_panel, 'right')`. `panels` returns
+leaves in layout order. `TabPanel.pages` is a snapshot of Qt's order.
 
-The chassis `TabSystem` provides single-tab-bar persistence and reorder.
-Apps that need VSCode-style splitting build their own split manager and wire
-it into the `TabSystem` slot, or bring a docking engine (KDDockWidgets,
-Qt-Advanced-Docking-System). qtstrap provides the registration system and
-the slot; the split interaction is the app's problem to own or delegate.
+Call `load()` on an empty canvas and `save()` on shutdown to capture final
+splitter sizes and selection. Use a distinct `name` per workspace. A single
+leaf reads existing TabPanel JSON. Only registered Pages persist; ordinary
+widgets can move but have no restore factory. See `gallery/main.py` and
+`test/test_split_canvas.py` for real tab gestures and round trips.
 
 ### `StatusBar` — IMPLEMENTED
 

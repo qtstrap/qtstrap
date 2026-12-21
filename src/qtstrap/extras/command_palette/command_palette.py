@@ -1,3 +1,5 @@
+import asyncio
+
 from qtstrap import *
 import typing
 import time
@@ -251,7 +253,8 @@ class CommandCompleter(QWidget):
 
     def update_prefix(self, prefix):
         self.delegate.set_prefix(prefix)
-        self.command_model.sort_commands(prefix)
+        if self.command_model.sort_commands(prefix):
+            self.list.setCurrentIndex(self.command_model.index(0, 0, QModelIndex()))
 
     def move_selection_up(self):
         current = self.list.currentIndex()
@@ -312,10 +315,34 @@ class CommandPalette(QDialog):
         self.installEventFilter(self)
         self.line.installEventFilter(self)
         self.callback = None
+        self._pending = None
+        self.destroyed.connect(lambda: self._cancel_pending())
 
     def palette(self):
-        self.open()
-        self.command_completer.open()
+        self.open(cb=registry.execute, choices=registry.commands)
+
+    async def pick(self, choices, *, prompt=None, placeholder=None) -> str:
+        """Return the selected label. Dismissal cancels the awaiting workflow."""
+        return await self._ask(choices=list(choices), prompt=prompt, placeholder=placeholder)
+
+    async def input(self, prompt=None, *, placeholder=None, completer=None, validator=None, mask=None) -> str:
+        """Return accepted text, including an empty string. Dismissal raises CancelledError."""
+        return await self._ask(prompt=prompt, placeholder=placeholder, completer=completer, validator=validator, mask=mask)
+
+    async def _ask(self, **options):
+        answer = asyncio.get_running_loop().create_future()
+        try:
+            self._open(pending=answer, **options)
+            return await answer
+        finally:
+            # The next question may already own the singleton when this task resumes.
+            if self._pending is answer:
+                self.dismiss()
+
+    def _cancel_pending(self):
+        if self._pending is not None:
+            self._pending.cancel()
+            self._pending = None
 
     def _open(
         self,
@@ -326,21 +353,22 @@ class CommandPalette(QDialog):
         completer=None,
         validator=None,
         mask=None,
+        pending=None,
     ):
+        self._cancel_pending()
+        self._pending = pending
         self.callback = cb
-
-        self.line.setText(prompt)
-        self.line.setPlaceholderText(placeholder)
-        self.line.setCompleter(completer)
-        self.line.setValidator(validator)
-        self.line.setInputMask(mask)
-
+        self.command_completer.reset()
         if choices is not None:
             self.command_completer.open(source=choices)
         else:
             self.command_completer.close()
 
-        self.command_completer.reset()
+        self.line.setPlaceholderText(placeholder or '')
+        self.line.setCompleter(completer)
+        self.line.setValidator(validator)
+        self.line.setInputMask(mask or '')
+        self.line.setText(prompt or '')
         self.center_on_parent()
         self.show()
         self.activateWindow()
@@ -362,22 +390,28 @@ class CommandPalette(QDialog):
         )
 
     def accept(self):
+        if not self.isVisible() or not self.line.hasAcceptableInput():
+            return
         if self.command_completer.active:
-            name = self.command_completer.get_selection()
-            self.dismiss()
-            if self.callback:
-                # Option picker mode — return selection to callback
-                self.callback(name)
-            else:
-                # Command mode — execute the command
-                registry.execute(name)
+            result = self.command_completer.get_selection()
+            if result is None:
+                return
         else:
             result = self.line.text()
-            if self.callback:
-                self.callback(result)
-            self.dismiss()
+
+        callback = self.callback
+        if self._pending is not None and not self._pending.done():
+            self._pending.set_result(result)
+        self.dismiss()
+        if callback is not None:
+            callback(result)
+
+    def hideEvent(self, event):
+        self._cancel_pending()
+        super().hideEvent(event)
 
     def dismiss(self):
+        self._cancel_pending()
         self.callback = None
         self.line.clear()
         self.line.setPlaceholderText('')
@@ -389,8 +423,9 @@ class CommandPalette(QDialog):
 
     def eventFilter(self, source, event):
         if event.type() == QEvent.KeyPress:
-            if event.key() == Qt.Key_Return:
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter):
                 self.accept()
+                return True
 
             if source is not self:
                 if self.command_completer.active:
