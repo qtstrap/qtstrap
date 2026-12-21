@@ -114,7 +114,7 @@ class WelcomePage(Page):
         desc = QLabel(
             'This app demonstrates the qtstrap framework features.\n'
             'Use the activity bar on the left to toggle panels.\n'
-            'Use the command palette (Ctrl+Shift+P) to run commands.\n'
+            'Press Ctrl+Shift+P inside a page to search its actions and gallery commands.\n'
             'Drag a tab to an edge to split, the center to join, or a tab strip to reorder.\n'
             'Right-click a tab to add pages. Esc cancels a drag.\n'
             'Open the Page menu, then switch tabs. Each page keeps its own actions.'
@@ -419,7 +419,7 @@ class GalleryWindow(BaseMainWindow):
 
         # Command palette
         self.command_palette = CommandPalette(self)
-        self.command_palette.action.setShortcut('Ctrl+Shift+P')
+        self.addAction(self.command_palette.action)
 
         self.commands = [
             Command('Gallery: Add Welcome Page', triggered=lambda: self.tabs.create_page('welcome')),

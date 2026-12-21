@@ -120,7 +120,12 @@ Sequential questions are supported via `await palette.pick(labels)` and
 [the usage example](../../docs/extras/command_palette.md). Each call owns one
 answer; dismissing or replacing the question cancels that await. Callbacks
 remain available without asyncio. `accept()` dismisses before invoking the
-saved callback, including `registry.execute` for command mode only.
+saved callback. In command mode `_action_choices` snapshots the focused widget
+chain and then global commands, deduplicating by QAction identity. The row
+holds the actual target; `_trigger` checks it is still usable and calls
+`trigger()` directly. Name lookup via `registry.execute` is not part of selection.
+Option pickers still deliver labels. See `test/test_command_palette.py` for
+scope precedence, same-name actions, and disposal during a search.
 
 The callback-return proposal below is **not implemented**. The remaining
 UX question is whether to keep the window visible between stages rather

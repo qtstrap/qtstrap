@@ -1,8 +1,13 @@
 import asyncio
+import re
+import time
+import typing
+from weakref import ref
+
+from qtpy.compat import isalive
 
 from qtstrap import *
-import typing
-import time
+from qtstrap.chassis import Page
 
 
 class CommandRegistry(QObject):
@@ -16,15 +21,21 @@ class CommandRegistry(QObject):
         self.commands.append(command)
         self.commands.sort(key=lambda x: x.text())
 
-    def unregister_command(self, name):
-        if name in self.registry:
+    def unregister_command(self, name, command=None):
+        if command is None:
+            command = self.registry.get(name)
+        if command is None or command not in self.commands:
+            return
+        self.commands.remove(command)
+        if self.registry.get(name) is command:
             del self.registry[name]
-            cmd = next((c for c in self.commands if c.text() == name), None)
-            if cmd:
-                self.commands.remove(cmd)
+            for other in reversed(self.commands):
+                if isalive(other) and other.text() == name:
+                    self.registry[name] = other
+                    break
 
     def execute(self, command_name):
-        self.registry[command_name].triggered.emit()
+        self.registry[command_name].trigger()
 
 
 registry = CommandRegistry()
@@ -43,13 +54,65 @@ class Command(QAction):
 
         # Auto-unregister when the command is destroyed
         text = self.text()
-        self.destroyed.connect(lambda _=None: registry.unregister_command(text))
+        command = ref(self)
+
+        def unregister():
+            item = command()
+            if item is not None:
+                registry.unregister_command(text, item)
+
+        self.destroyed.connect(unregister)
 
     def used(self):
         self.usage_count += 1
         self.last_used = time.time()
         QSettings().setValue(f'command_palette/{self.text()}/count', self.usage_count)
         QSettings().setValue(f'command_palette/{self.text()}/last_used', self.last_used)
+
+
+def _available(action):
+    return (
+        isalive(action) and action.isVisible() and action.isEnabled()
+        and not action.isSeparator() and action.menu() is None and bool(action.text())
+    )
+
+
+class _ActionChoice:
+    """Snapshot display data before focus moves; keep the actual target for Return."""
+
+    def __init__(self, action, scope, distance):
+        self.action = action
+        self.distance = distance
+        self.label = f'{scope}: {action.text()}' if scope else action.text()
+        self.hint = action.shortcut().toString(QKeySequence.NativeText)
+        if action.isChecked():
+            self.hint = f'✓  {self.hint}'.rstrip()
+
+
+def _action_choices(origin, launcher):
+    seen = {launcher}
+    distance = 0
+    while origin is not None:
+        for item in origin.actions():
+            if item in seen or not _available(item):
+                continue
+            seen.add(item)
+            owner = item.parent()
+            if isinstance(owner, Page):
+                scope = owner.get_name()
+            else:
+                scope = origin.windowTitle() or origin.objectName() or type(origin).__name__
+            yield _ActionChoice(item, scope, distance)
+        if origin.isWindow():
+            break
+        origin = origin.parentWidget()
+        distance += 1
+
+    for item in registry.commands:
+        if item not in seen and _available(item):
+            seen.add(item)
+            yield _ActionChoice(item, '', distance + 1)
+
 
 class PopupDelegate(QStyledItemDelegate):
     def __init__(self, parent=None):
@@ -168,6 +231,8 @@ class CommandModel(QAbstractListModel):
 
     def _frecency_score(self, item):
         """Score by frequency + recency. Higher = more relevant."""
+        if isinstance(item, _ActionChoice):
+            item = item.action
         count = getattr(item, 'usage_count', 0)
         last_used = getattr(item, 'last_used', 0)
         if count == 0:
@@ -178,35 +243,40 @@ class CommandModel(QAbstractListModel):
         return count * recency
 
     def sort_commands(self, prefix):
+        query = prefix.casefold()
+
+        def priority(item):
+            text = self._item_text(item).casefold()
+            if query and query not in text:
+                return (1,)  # Keep non-matches in source order.
+            distance = item.distance if isinstance(item, _ActionChoice) else 0
+            return (0, distance, -self._frecency_score(item), text)
+
         self.beginResetModel()
-        if prefix:
-            matched = [item for item in self._source if prefix.lower() in self._item_text(item).lower()]
-            unmatched = [item for item in self._source if prefix.lower() not in self._item_text(item).lower()]
-            # Sort matched by frecency (most used/recent first), then alphabetically
-            matched.sort(key=lambda item: (-self._frecency_score(item), self._item_text(item).lower()))
-            self.sorted_commands = matched + unmatched
-        else:
-            # No prefix: sort all by frecency, then alphabetically
-            self.sorted_commands = sorted(self._source, key=lambda item: (-self._frecency_score(item), self._item_text(item).lower()))
+        self.sorted_commands = sorted(self._source, key=priority)
         self.endResetModel()
         return bool(self.sorted_commands)
 
     def _item_text(self, item):
+        if isinstance(item, _ActionChoice):
+            return item.label
         return item.text() if hasattr(item, 'text') else str(item)
 
     def rowCount(self, parent: QtCore.QModelIndex) -> int:
         return len(self.sorted_commands)
 
     def data(self, index: QtCore.QModelIndex, role: int) -> typing.Any:
-        if not index.isValid():
+        if not index.isValid() or not 0 <= index.row() < len(self.sorted_commands):
             return None
 
         item = self.sorted_commands[index.row()]
 
-        if role == Qt.EditRole:
+        if role in (Qt.EditRole, Qt.DisplayRole):
             return self._item_text(item)
 
         elif role == Qt.UserRole:
+            if isinstance(item, _ActionChoice):
+                return item.hint
             if hasattr(item, 'shortcut'):
                 return item.shortcut().toString()
             return ''
@@ -248,7 +318,7 @@ class CommandCompleter(QWidget):
 
     def close(self):
         self.active = False
-        self.update_prefix('')
+        self.command_model.set_source([])
         super().hide()
 
     def update_prefix(self, prefix):
@@ -272,6 +342,11 @@ class CommandCompleter(QWidget):
 
     def get_selection(self):
         index = self.list.currentIndex()
+        if not index.isValid() or index.row() >= len(self.command_model.sorted_commands):
+            return None
+        item = self.command_model.sorted_commands[index.row()]
+        if isinstance(item, _ActionChoice):
+            return item.action
         return index.data(Qt.EditRole)
 
 
@@ -319,7 +394,17 @@ class CommandPalette(QDialog):
         self.destroyed.connect(lambda: self._cancel_pending())
 
     def palette(self):
-        self.open(cb=registry.execute, choices=registry.commands)
+        window = QApplication.activeWindow() or self.parentWidget()
+        origin = QApplication.focusWidget()
+        if origin is None and window is not None:
+            origin = window.focusWidget() or window
+        self.open(cb=self._trigger, choices=list(_action_choices(origin, self.action)))
+
+    @staticmethod
+    def _trigger(action):
+        # The owner can close or disable its actions while the picker is open.
+        if _available(action):
+            action.trigger()
 
     async def pick(self, choices, *, prompt=None, placeholder=None) -> str:
         """Return the selected label. Dismissal cancels the awaiting workflow."""

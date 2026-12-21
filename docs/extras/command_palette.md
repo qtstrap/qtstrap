@@ -5,9 +5,25 @@ Like VSCode/Sublime Text, but in your application.
 
 
 ## Features:
-- Register `Command`s from anywhere in your application
+- Discover the focused widget's actions and its ancestors' actions up to the window
+- Register global `Command`s from anywhere in your application
 - Supports qtstrap's global light/dark mode
 
+
+## Contextual actions
+
+Associate the launcher with the window: `self.addAction(self.command_palette.action)`.
+Ctrl+Shift+P captures the focus path before the palette takes focus. No separate
+palette registration is needed for `Page` methods marked `@action` or for ordinary
+`QAction`s added with `widget.addAction(...)`.
+
+Search includes the page or widget label. Among matches, the closest scope comes
+first, then usage and name within that scope. Global commands follow the window.
+The same action on two widgets appears once; two actions called Find remain separate.
+Checked state and shortcuts are shown alongside the label. Hidden or disabled
+actions, separators, submenus and the launcher are omitted. If the selected action
+disappears or becomes disabled while the palette is open, accepting won't trigger
+another command in its place. Qt still resolves keyboard shortcuts independently.
 
 ## As an input method
 Call `CommandPalette.open()` to open the palette as a highly configurable input method.
@@ -50,6 +66,7 @@ class MainWindow(BaseMainWindow):
         super().__init__(parent=parent)
 
         self.command_palette = CommandPalette(self)
+        self.addAction(self.command_palette.action)
         
         self.commands = [
             Command('Quit Application', triggered=self.close, shortcut='Ctrl+Q'),
