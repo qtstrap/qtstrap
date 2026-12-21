@@ -45,14 +45,12 @@ class TabPanel(QTabWidget):
     Reads from Page._registry for creating new pages. Supports drag
     reorder, context menu (add/rename/remove), and save/load to JSON.
 
-    Split panels (VSCode-style drag between splits) are explicitly out
-    of scope — see the chassis plan.
+    Use SplitCanvas to arrange multiple panels in resizable groups.
     """
 
     def __init__(self, parent=None, name='tabs'):
         super().__init__(parent=parent)
         self._name = name
-        self.pages: list[Page] = []
 
         self.setTabsClosable(True)
         self.tabCloseRequested.connect(self.close_tab)
@@ -60,10 +58,12 @@ class TabPanel(QTabWidget):
         self.tabBar().setContextMenuPolicy(Qt.CustomContextMenu)
         self.tabBar().customContextMenuRequested.connect(self._context_menu)
 
-        # Drag reorder
         self.setMovable(True)
-
         self._saving_disabled = False
+
+    @property
+    def pages(self) -> list[QWidget]:
+        return [self.widget(i) for i in range(self.count())]
 
     def create_page(self, page_type: str = None, page_name: str = None) -> Page:
         """Create a new page of the given type and add it."""
@@ -81,16 +81,16 @@ class TabPanel(QTabWidget):
 
     def add(self, page: Page):
         """Add a page to the tab panel."""
-        self.pages.append(page)
         idx = self.addTab(page, page.get_name())
         self.setCurrentIndex(idx)
 
     def close_tab(self, index: int):
         """Remove a tab and its page."""
         page = self.widget(index)
+        if page is None:
+            return
         if hasattr(page, 'page_removed'):
             page.page_removed(page)
-        self.pages.remove(page)
         self.removeTab(index)
         page.deleteLater()
         self.save()
@@ -99,7 +99,8 @@ class TabPanel(QTabWidget):
         """Generate a unique page name."""
         base = 'Page'
         n = 1
-        while f'{base} {n}' in [p.get_name() for p in self.pages]:
+        names = {self.tabText(i) for i in range(self.count())}
+        while f'{base} {n}' in names:
             n += 1
         return f'{base} {n}'
 
@@ -145,17 +146,27 @@ class TabPanel(QTabWidget):
         if self._saving_disabled:
             return
 
-        data = {
-            'tabs': [
-                {
-                    'type': getattr(page, 'page_type', ''),
-                    'name': page.get_name(),
-                    'data': page.serialize() if hasattr(page, 'serialize') else {},
-                }
-                for page in self.pages
-            ]
-        }
-        QSettings().setValue(f'{self._name}/state', json.dumps(data))
+        QSettings().setValue(f'{self._name}/state', json.dumps(self._snapshot()))
+
+    def _snapshot(self):
+        tabs = []
+        current = 0
+        for i, page in enumerate(self.pages):
+            if not isinstance(page, Page):  # Plain widgets have no registered factory.
+                continue
+            if i == self.currentIndex():
+                current = len(tabs)
+            tabs.append({'type': page.page_type, 'name': self.tabText(i), 'data': page.serialize()})
+        return {'tabs': tabs, 'current': current}
+
+    def _restore(self, data):
+        for tab in data.get('tabs', []):
+            page_type = tab.get('type', '')
+            if page_type in Page._registry:
+                page = self.create_page(page_type, tab.get('name', ''))
+                page.deserialize(tab.get('data', {}))
+        if 'current' in data:
+            self.setCurrentIndex(data['current'])
 
     def load(self):
         """Load tab state from QSettings."""
@@ -165,12 +176,7 @@ class TabPanel(QTabWidget):
         if raw:
             try:
                 data = json.loads(raw) if isinstance(raw, str) else raw
-                for tab in data.get('tabs', []):
-                    page_type = tab.get('type', '')
-                    if page_type in Page._registry:
-                        page = self.create_page(page_type, tab.get('name', ''))
-                        if hasattr(page, 'deserialize'):
-                            page.deserialize(tab.get('data', {}))
+                self._restore(data)
             except (json.JSONDecodeError, TypeError):
                 pass  # Corrupt data — start fresh
 

@@ -13,11 +13,11 @@ class PersistentCheckBox(QCheckBox):
 
         self.stateChanged.connect(self._save_state)
 
-    def _save_state(self):
+    def _save_state(self, state):
         if self.model is not None:
-            setattr(self.model, self.name, bool(self.checkState() == Qt.Checked))
+            setattr(self.model, self.name, self.checkState() == Qt.Checked)
         else:
-            QSettings().setValue(self.name, int(self.checkState()))
+            QSettings().setValue(self.name, state)
 
     def restore_state(self):
         if self.model is not None:
@@ -28,13 +28,11 @@ class PersistentCheckBox(QCheckBox):
 
         prev_state = QSettings().value(self.name, 0)
         try:
-            prev_state = int(prev_state)
+            state = Qt.CheckState(int(prev_state))
         except (TypeError, ValueError):
             return
-        if prev_state == int(Qt.Checked):
-            self.setCheckState(Qt.Checked)
-        elif prev_state == int(Qt.PartiallyChecked):
-            self.setCheckState(Qt.PartiallyChecked)
+        if state in (Qt.Checked, Qt.PartiallyChecked):
+            self.setCheckState(state)
 
     def __bool__(self):
         return self.checkState() == Qt.Checked

@@ -1,7 +1,7 @@
 """qtstrap Gallery — a living example app exercising the full framework.
 
 This app showcases:
-  - Application chassis: Panel, Sidebar, ActivityBar, StatusBar, TabPanel, Page
+  - Application chassis: Panel, Sidebar, ActivityBar, StatusBar, SplitCanvas, Page
   - Context layouts: CVBoxLayout, CHBoxLayout, CFormLayout, CGridLayout
   - Persistent widgets: PersistentLineEdit, PersistentCheckBox, PersistentComboBox
   - SettingsModel: typed settings with QSettings persistence
@@ -13,11 +13,12 @@ This app showcases:
 """
 from qtstrap import *
 from qtstrap.widgets.context_menu import CMenu
-from qtstrap.chassis import Panel, Sidebar, ActivityBar, StatusBar, StatusBarItem, Page, TabPanel
+from qtstrap.chassis import Panel, Sidebar, ActivityBar, StatusBar, StatusBarItem, Page, SplitCanvas
 from qtstrap.extras.settings_model import SettingsModel
 from qtstrap.extras.command_palette import CommandPalette, Command
 
 from pydantic import ConfigDict
+import qtawesome as qta
 import time
 
 
@@ -113,7 +114,8 @@ class WelcomePage(Page):
             'This app demonstrates the qtstrap framework features.\n'
             'Use the activity bar on the left to toggle panels.\n'
             'Use the command palette (Ctrl+Shift+P) to run commands.\n'
-            'Add pages from the tab context menu.\n'
+            'Drag a tab to an edge to split, the center to join, or a tab strip to reorder.\n'
+            'Right-click a tab to add pages. Esc cancels a drag.\n'
             'Toggle the theme from the activity bar settings button.'
         )
         desc.setWordWrap(True)
@@ -137,7 +139,7 @@ class WidgetsPage(Page):
             layout.add(QLabel('<b>Persistent Widgets</b>'))
 
             with CFormLayout(layout.add(QWidget())) as form:
-                name = PersistentLineEdit('gallery/name', placeholder='your name')
+                name = PersistentLineEdit('gallery/name', placeholderText='your name')
                 role = PersistentComboBox('gallery/role', items=['Operator', 'Engineer', 'Researcher'])
                 remember = PersistentCheckBox('gallery/remember')
                 remember.setText('remember me')
@@ -342,12 +344,13 @@ class MemoryStatus(StatusBarItem):
             menu.add('Copy', lambda: QApplication.clipboard().setText(self.label.text()))
 
     def _tick(self):
-        import os
-        mem = os.popen('grep VmRSS /proc/self/status 2>/dev/null').read().strip()
-        if mem:
-            self.label.setText(mem.split(':')[1].strip())
-        else:
-            self.label.setText('? MB')
+        try:
+            with open('/proc/self/status') as status:
+                mem = next((line.split(':')[1].strip() for line in status if line.startswith('VmRSS:')), '? MB')
+        except OSError:
+            self.timer.stop()
+            mem = '? MB'
+        self.label.setText(mem)
 
 # --- Main Window ---
 
@@ -361,7 +364,8 @@ class GalleryWindow(BaseMainWindow):
         # Chassis components
         self.sidebar = Sidebar(self, side='left')
         self.activity_bar = ActivityBar(self, self.sidebar)
-        self.tabs = TabPanel(self)
+        self.tabs = SplitCanvas(self)
+        App().aboutToQuit.connect(self.tabs.save)
         self.status_bar = StatusBar(self)
 
         # Theme actions in settings menu
@@ -385,9 +389,12 @@ class GalleryWindow(BaseMainWindow):
         # Load saved tabs
         self.tabs.load()
 
-        # If no tabs, add a welcome page
+        # Start with something to drag on first launch.
         if self.tabs.count() == 0:
             self.tabs.create_page('welcome', 'Welcome')
+            self.tabs.create_page('widgets', 'Widgets')
+            self.tabs.create_page('layouts', 'Layouts')
+            self.tabs.active_panel.setCurrentIndex(0)
 
         # Layout: activity bar | sidebar | tabs
         with PersistentCSplitter('gallery/main_split', self, margins=0) as splitter:
