@@ -20,6 +20,7 @@ from qtstrap.extras.command_palette import CommandPalette, Command
 from pydantic import ConfigDict
 import qtawesome as qta
 import time
+import asyncio
 
 
 class AppInfo(BaseAppInfo):
@@ -116,16 +117,29 @@ class WelcomePage(Page):
             'Use the command palette (Ctrl+Shift+P) to run commands.\n'
             'Drag a tab to an edge to split, the center to join, or a tab strip to reorder.\n'
             'Right-click a tab to add pages. Esc cancels a drag.\n'
-            'Toggle the theme from the activity bar settings button.'
+            'Open the Page menu, then switch tabs. Each page keeps its own actions.'
         )
         desc.setWordWrap(True)
+        self.instructions = desc
+        toggle = QToolButton()
+        toggle.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        toggle.setDefaultAction(action_for(self.show_instructions))
 
         with CVBoxLayout(self) as layout:
             with layout.hbox(align='center'):
                 layout.add(title)
             layout.add(HLine())
+            layout.add(toggle)
             layout.add(desc)
             layout.addStretch()
+
+    @action(checkable=True, checked=True, shortcut='Ctrl+I')
+    def show_instructions(self, checked):
+        self.instructions.setVisible(checked)
+
+    @action
+    def copy_instructions(self):
+        App().clipboard().setText(self.instructions.text())
 
 
 class WidgetsPage(Page):
@@ -140,6 +154,10 @@ class WidgetsPage(Page):
 
             with CFormLayout(layout.add(QWidget())) as form:
                 name = PersistentLineEdit('gallery/name', placeholderText='your name')
+                self.name_edit = name
+                self.setFocusProxy(name)
+                self._update_clear_action(name.text())
+                name.textChanged.connect(self._update_clear_action)
                 role = PersistentComboBox('gallery/role', items=['Operator', 'Engineer', 'Researcher'])
                 remember = PersistentCheckBox('gallery/remember')
                 remember.setText('remember me')
@@ -175,6 +193,19 @@ class WidgetsPage(Page):
             layout.addStretch()
 
 
+    def _update_clear_action(self, text):
+        action_for(self.clear_name).setEnabled(bool(text))
+
+    @action('Edit Name', shortcut='Ctrl+I')
+    def edit_name(self):
+        self.name_edit.setFocus()
+        self.name_edit.selectAll()
+
+    @action
+    def clear_name(self):
+        self.name_edit.clear()
+
+
 class LayoutsPage(Page):
     page_type = 'layouts'
     page_name = 'Layouts'
@@ -200,6 +231,7 @@ class LayoutsPage(Page):
 
             layout.add(QLabel('<b>Splitter</b>'))
             with layout.split('gallery_splitter_demo') as splitter:
+                self.splitter = splitter()
                 splitter.add(QLabel('Left panel'))
                 splitter.add(QLabel('Right panel'))
 
@@ -211,6 +243,15 @@ class LayoutsPage(Page):
                     scroll.add(QLabel(f'Item {i}: This is a scrollable list item.'))
 
             layout.addStretch()
+
+
+    @action
+    def balance_splitter(self):
+        self.splitter.setSizes([1000, 1000])
+
+    @action('Vertical Split', checkable=True)
+    def vertical_split(self, checked):
+        self.splitter.setOrientation(Qt.Vertical if checked else Qt.Horizontal)
 
 
 class AsyncPage(Page):
@@ -234,6 +275,7 @@ class AsyncPage(Page):
             layout.add(self.label)
             layout.addStretch()
 
+    @action('Start Async Task')
     def _start(self):
         self.label.setText('Starting...')
         asyncio.create_task(self._run())
@@ -243,6 +285,7 @@ class AsyncPage(Page):
         await asyncio.sleep(2)
         self.label.setText('Done!')
 
+    @action('Open Awaitable Dialog')
     def _open_dialog(self):
         asyncio.create_task(self._dialog_flow())
 
@@ -386,6 +429,10 @@ class GalleryWindow(BaseMainWindow):
             Command('Gallery: Toggle Theme', triggered=self._toggle_theme),
         ]
 
+        self.page_menu = self.menuBar().addAction('&Page')
+        self.page_menu.setEnabled(False)
+        self.tabs.activePageChanged.connect(self._show_page_menu)
+
         # Load saved tabs
         self.tabs.load()
 
@@ -403,6 +450,10 @@ class GalleryWindow(BaseMainWindow):
 
         self.setMinimumSize(800, 600)
         self.show()
+
+    def _show_page_menu(self, page):
+        self.page_menu.setMenu(action_menu(page) if page is not None else None)
+        self.page_menu.setEnabled(page is not None)
 
     def _toggle_theme(self):
         current = OPTIONS.theme

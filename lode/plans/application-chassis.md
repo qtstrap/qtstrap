@@ -223,6 +223,21 @@ leaf reads existing TabPanel JSON. Only registered Pages persist; ordinary
 widgets can move but have no restore factory. See `gallery/main.py` and
 `test/test_split_canvas.py` for real tab gestures and round trips.
 
+### Page actions — implemented independently of command palette registration
+
+`@action`, `@action(shortcut='Ctrl+I')`, or `@action('Edit Name', ...)`
+marks an ordinary method. `Page` installs during `super().__init__()`;
+other QWidgets can call `install_actions(self)`. `action_for(self.edit_name)`
+returns the native QAction. Qt owns dispatch (`WidgetWithChildrenShortcut`
+by default); overlapping ancestor shortcuts still have Qt's ambiguity rules.
+No keymap or global registration is required.
+
+`action_menu(widget)` lazily creates one widget-owned QMenu and mirrors native
+`actions()` via ActionAdded/ActionRemoved. `SplitCanvas.activePageChanged`
+emits the active widget or None. The gallery's permanent Page entry switches
+with `setMenu`, preserving per-instance state. See `widgets/actions.py` and
+`test/test_actions.py` for inheritance, live membership and destruction.
+
 ### `StatusBar` — IMPLEMENTED
 
 ```python

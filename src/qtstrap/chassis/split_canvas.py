@@ -3,7 +3,7 @@ import json
 
 from qtstrap import (
     QApplication, QEvent, QPoint, QRect, QRubberBand, QSettings, QSplitter,
-    Qt, QVBoxLayout, QWidget,
+    Qt, QVBoxLayout, QWidget, Signal,
 )
 from .tab_panel import TabPanel
 
@@ -15,6 +15,13 @@ class _Group(TabPanel):
         # One gesture handles both reordering and crossing a group boundary.
         self.setMovable(False)
         self.tabBar().installEventFilter(canvas)
+        self.currentChanged.connect(canvas._sync_page)
+
+    def mousePressEvent(self, event):
+        # Clicking empty page space need not move keyboard focus by itself.
+        if self.currentWidget() is not None:
+            self.currentWidget().setFocus()
+        super().mousePressEvent(event)
 
     def save(self):
         # TabPanel calls this after a context-menu edit or close.
@@ -30,8 +37,12 @@ class SplitCanvas(QWidget):
     API. save()/load() persist registered Pages using the TabPanel settings key.
     """
 
+    activePageChanged = Signal(object)  # QWidget or None when the last page closes
+
     def __init__(self, parent=None, name='tabs'):
         super().__init__(parent)
+        self._last_page = None
+        self._moving = False
         self._key = f'{name}/state'
         self._active = _Group(self)
         layout = QVBoxLayout(self)
@@ -60,11 +71,27 @@ class SplitCanvas(QWidget):
     def active_panel(self):
         return self._active
 
+    @property
+    def active_page(self):
+        return self._active.currentWidget()
+
+    def _sync_page(self):
+        if self._moving:
+            return
+        page = self.active_page
+        if page is not self._last_page:
+            self._last_page = page
+            self.activePageChanged.emit(page)
+
+    def _activate(self, panel):
+        self._active = panel
+        self._sync_page()
+
     def _focus_changed(self, old, new):
         if new is not None and self.isAncestorOf(new):
             for panel in self.panels:
                 if panel is new or panel.isAncestorOf(new):
-                    self._active = panel
+                    self._activate(panel)
                     break
 
     def count(self):
@@ -114,7 +141,7 @@ class SplitCanvas(QWidget):
         self._replace(split, sibling)
         split.deleteLater()
         if self._active is panel:
-            self._active = self.panels[0]
+            self._activate(self.panels[0])
 
     def move_page(self, page, target, edge='center', index=None):
         """Move a live widget. index is an insertion gap in the original strip."""
@@ -124,6 +151,16 @@ class SplitCanvas(QWidget):
             raise ValueError('Page and target must belong to this canvas')
         if edge not in ('center', 'left', 'right', 'top', 'bottom'):
             raise ValueError(f'Unknown drop edge: {edge}')
+        # Removing the active tab temporarily selects its neighbour. Consumers
+        # should see the result of the move, not that intermediate selection.
+        self._moving = True
+        try:
+            return self._transfer(source, page, target, edge, index)
+        finally:
+            self._moving = False
+            self._sync_page()
+
+    def _transfer(self, source, page, target, edge, index):
         if edge != 'center':
             if source is target and source.count() == 1:
                 return source
@@ -145,7 +182,7 @@ class SplitCanvas(QWidget):
             self._prune(source)
         self._active = target
         target.setCurrentWidget(page)
-        target.tabBar().setFocus()
+        page.setFocus()
         return target
 
     def _drop_at(self, point):
@@ -182,7 +219,7 @@ class SplitCanvas(QWidget):
         kind = event.type()
         if kind == QEvent.MouseButtonPress and event.button() == Qt.LeftButton:
             panel = bar.parentWidget()
-            self._active = panel
+            self._activate(panel)
             index = bar.tabAt(event.pos())
             if index >= 0 and panel.isTabEnabled(index):
                 self._pressed = (panel.widget(index), bar.mapTo(self, event.pos()))
@@ -210,6 +247,8 @@ class SplitCanvas(QWidget):
                 if drop:
                     self.move_page(page, *drop[:3])
                     self.save()
+                elif self.active_page is page and bar.rect().contains(event.pos()):
+                    page.setFocus(Qt.MouseFocusReason)
         return False
 
     def _cancel(self):
@@ -235,7 +274,10 @@ class SplitCanvas(QWidget):
         if not raw:
             return
 
+        active = None
+
         def restore(node):
+            nonlocal active
             if 'tabs' in node:
                 panel = _Group(self)
                 panel._restore(node)
@@ -243,7 +285,7 @@ class SplitCanvas(QWidget):
                     panel.deleteLater()
                     return None
                 if node.get('active'):
-                    self._active = panel
+                    active = panel
                 return panel
             left, right = map(restore, node['children'])
             if left is None or right is None:
@@ -264,6 +306,5 @@ class SplitCanvas(QWidget):
             old = self.root
             self._replace(old, root)
             old.deleteLater()
-            if self._active is old:
-                self._active = self.panels[0]
+            self._activate(active if active is not None else self.panels[0])
             self._active.tabBar().setFocus()

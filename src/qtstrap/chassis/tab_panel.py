@@ -18,6 +18,10 @@ class Page(QWidget):
     page_type = ''
     page_name = ''
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        install_actions(self)
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         if not getattr(cls, 'page_type', ''):
