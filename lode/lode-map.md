@@ -10,6 +10,7 @@ summary: Navigation index and entry point for the qtstrap lode documentation.
 qtstrap — Qt application bootstrapping framework (published on PyPI).
 
 ## Guides
+- [Binding practices](practices/lode-map.md) — PySide behavior and test probes.
 - [async-guide.md](async-guide.md) - Async interop: why promises (not async/await) are the interface for qtstrap apps, the promisio/merged-loop design, `extras/promise` proposals with examples, and the BaseApplication packaging plan (declarative flags + `run()`). Includes design rationale — read before implementing any async-adjacent feature. Updated 2026-08-25 with probe findings: the `SignalInstance.connect` monkeypatch was removed (constructor kwargs bypass it, partials escape it, decorator sugar worked only accidentally), replaced by an explicit `connect_async` entry point (§3.0); signals remain awaitable via single-shot `__await__` without patching anything.
 - [theming-guide.md](theming-guide.md) - Qt's four-layer theming model (QStyle/QPalette/QSS/paint-code), the rules for palette-based theming, and the `extras/style` v2 overhaul spec: semantic palette derivation, theme registry, theme-aware qcolors, themed icons, BaseApplication integration. Supersedes the detail of bugfix plan P2-16's style items.
 
