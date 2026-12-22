@@ -56,7 +56,7 @@ Line numbers are as of `25f30b6` and may drift; anchor on the quoted code, not t
 | **P2-11(e) delete diagnostic** | ✅ done | `log_monitor_diagnostic.py` removed from repo root |
 | **P2-11(f) version-compare** | informational | downstream (Stagehand); deferred to utilities plan move |
 | **P2-15 scene tree** | ❌ open | `scene_tree.py` — `inverse` class-level, `destroyed.connect` commented out, `itemAt` no None check, unconnected context-menu actions |
-| **P2-16 settings_model** | ❌ open | `settings_model.py` — `model_state` keyed by `cls.__name__` (collision risk); `PydanticUndefined` fallback unhandled |
+| **P2-16 settings_model** | Resolved | No shared load guard. Models require defaults; Pydantic rejects missing required fields at construction. |
 | **P2-16 themes.py** | ❌ open | see theming-guide §4.2 — fusion/unpolish; minimal patch or full theming-guide rewrite |
 
 ---
@@ -994,13 +994,11 @@ them or wire them to the existing `repl.py` / `style_editor.py` widgets.
   Windows), apply style BEFORE palette (`setStyle` can reset the palette), and
   add the missing `polish` call after `unpolish`. If implementing the theming
   guide's registry anyway, skip the minimal patch and do §4.1–4.2 directly.
-- **`extras/settings_model/settings_model.py`:** `model_state` is keyed by
-  `cls.__name__` — two SettingsModel subclasses with the same class name in
-  different modules share (and corrupt) each other's load-guard flag. Key by the
-  class object itself (`model_state[cls]`). Also `field.default` is
-  `PydanticUndefined` for required fields — that sentinel gets passed to
-  `QSettings().value()` as the fallback and then into validation; decide the
-  behavior (skip loading required-but-unsaved fields, or raise a clear error).
+- **`extras/settings_model/settings_model.py`:** Resolved with the settings
+  editor. Loading uses BaseModel assignment directly. User edits save only
+  after all assignment validators accept the normalized value. No load guard
+  shared across models. Settings require defaults or factories; required
+  fields without defaults fail at BaseModel construction before QSettings.
 
 ### P1-17: `Adapter.kill()` is a silent no-op — CONFIRMED, root cause identified
 

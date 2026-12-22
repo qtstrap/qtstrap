@@ -143,11 +143,17 @@ Settings are presented as a widget that can be a dock, a tab, or an overlay
 overlay). The content is the contribution; the presentation is the app's
 choice.
 
-Apps register `SettingsModel`s into a settings surface. The surface generates
-a form from the model's pydantic fields (the settings form generator). The
-settings button in the activity bar opens the surface as a popup or a tab.
+Implemented: `SettingsEditor` in `qtstrap.extras.settings_model` is a plain
+widget. Call `editor.add('Network', model)` per section. Fields with defaults
+produce text controls (str, float, unbounded int), bounded integer spin boxes,
+checkboxes or Literal choices. Search includes titles, names and descriptions.
+`@action` on the row, group and editor gives scoped reset via the ordinary
+palette; group/all resets include filtered-out rows. Edits validate and save
+on assignment. Call `editor.refresh()` after external changes to the model.
+See the gallery Settings page and `test/test_settings_editor.py`. Activity bar
+popup/tab routing is still up to the app.
 
-`SettingsModel` needs to become a `QObject` with a `changed = Signal(str,
+One proposed follow-up for automatic synchronization is making `SettingsModel` a `QObject` with a `changed = Signal(str,
 object)` (field name, new value) so widgets can react to live setting
 changes. This is a separate task with its own edge cases (init ordering,
 signal suppression during load, pydantic + QObject MRO) — not part of the

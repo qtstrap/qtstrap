@@ -14,10 +14,11 @@ This app showcases:
 from qtstrap import *
 from qtstrap.widgets.context_menu import CMenu
 from qtstrap.chassis import Panel, Sidebar, ActivityBar, StatusBar, StatusBarItem, Page, SplitCanvas
-from qtstrap.extras.settings_model import SettingsModel
+from qtstrap.extras.settings_model import SettingsEditor, SettingsModel
 from qtstrap.extras.command_palette import CommandPalette, Command
 
-from pydantic import ConfigDict
+from typing import Literal
+from pydantic import ConfigDict, Field
 import qtawesome as qta
 import time
 import asyncio
@@ -99,6 +100,36 @@ class SearchPanel(Panel):
 
 
 # --- Tab Pages ---
+
+
+class NetworkSettings(SettingsModel):
+    model_config = ConfigDict(prefix='gallery/network')
+    host: str = Field('localhost', min_length=1, description='Server hostname or IP address')
+    port: int = Field(8080, ge=1, le=65535)
+    auto_connect: bool = True
+    protocol: Literal['TCP', 'UDP'] = 'TCP'
+
+
+class AppearanceSettings(SettingsModel):
+    model_config = ConfigDict(prefix='gallery/appearance')
+    density: Literal['Compact', 'Comfortable', 'Spacious'] = 'Comfortable'
+    show_labels: bool = True
+    font_size: int = Field(12, ge=6, le=48, title='Font size (pt)')
+
+
+class SettingsPage(Page):
+    page_type = 'settings'
+    page_name = 'Settings'
+
+    def __init__(self, parent=None):
+        super().__init__(parent=parent)
+        self.editor = SettingsEditor()
+        self.editor.add('Network', NetworkSettings())
+        self.editor.add('Appearance', AppearanceSettings())
+        with CVBoxLayout(self) as layout:
+            layout.add(QLabel('Focus Port and search for “reset” with Ctrl+Shift+P.'))
+            layout.add(self.editor)
+        self.setFocusProxy(self.editor)
 
 
 class WelcomePage(Page):
@@ -425,6 +456,7 @@ class GalleryWindow(BaseMainWindow):
             Command('Gallery: Add Welcome Page', triggered=lambda: self.tabs.create_page('welcome')),
             Command('Gallery: Add Widgets Page', triggered=lambda: self.tabs.create_page('widgets')),
             Command('Gallery: Add Layouts Page', triggered=lambda: self.tabs.create_page('layouts')),
+            Command('Gallery: Add Settings Page', triggered=lambda: self.tabs.create_page('settings')),
             Command('Gallery: Add Async Page', triggered=lambda: self.tabs.create_page('async')),
             Command('Gallery: Toggle Theme', triggered=self._toggle_theme),
         ]
@@ -441,6 +473,7 @@ class GalleryWindow(BaseMainWindow):
             self.tabs.create_page('welcome', 'Welcome')
             self.tabs.create_page('widgets', 'Widgets')
             self.tabs.create_page('layouts', 'Layouts')
+            self.tabs.create_page('settings', 'Settings')
             self.tabs.active_panel.setCurrentIndex(0)
 
         # Layout: activity bar | sidebar | tabs
