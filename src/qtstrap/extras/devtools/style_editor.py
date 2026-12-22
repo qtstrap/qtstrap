@@ -1,5 +1,4 @@
 from qtstrap import *
-from monaco import MonacoWidget
 
 
 class StyleEditorDockWidget(BaseDockWidget):
@@ -12,6 +11,7 @@ class StyleEditorDockWidget(BaseDockWidget):
 
         prev_text = QSettings().value('custom_style', '')
 
+        from monaco import MonacoWidget
         self.editor = MonacoWidget()
         self.editor.setText(prev_text)
         self.editor.setLanguage('css')

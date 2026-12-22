@@ -16,6 +16,7 @@ from qtstrap.widgets.context_menu import CMenu
 from qtstrap.chassis import Panel, Sidebar, ActivityBar, StatusBar, StatusBarItem, Page, SplitCanvas
 from qtstrap.extras.settings_model import SettingsEditor, SettingsModel
 from qtstrap.extras.style import theme_family, theme_names
+from qtstrap.extras.devtools import SceneTreeDockWidget
 from qtstrap.extras.command_palette import CommandPalette, Command
 
 from typing import Literal
@@ -442,6 +443,10 @@ class GalleryWindow(BaseMainWindow):
         self.tabs = SplitCanvas(self)
         App().aboutToQuit.connect(self.tabs.save)
         self.status_bar = StatusBar(self)
+
+        self.devtools = SceneTreeDockWidget(self)
+        self.activity_bar.settings_menu.addAction(self.devtools.toggleViewAction())
+        self.activity_bar.settings_menu.addSeparator()
 
         # Theme actions in settings menu
         for key, label in theme_names().items():

@@ -34,31 +34,24 @@ devtools as a declarative flag), [new-utilities.md](new-utilities.md) §1
 
 ## 1. Existing state
 
-### Scene tree (`scene_tree.py`)
-- `TreeNode` walks the QObject tree, installs event filters for child
-  add/remove and show/hide. Maintains a class-level `inverse` dict mapping
-  QObject → TreeNode for reverse lookup.
-- `SceneTreeWidgetItem` displays objectName (or `<ClassName>`), visibility icon.
-- `SceneTree` (QTreeWidget) handles click (inspect), icon click (toggle
-  visibility), context menu.
-- `SceneTreeDockWidget` wraps it, scans on a 2-second `call_later`.
-
-**Bugs (P2-15):**
-- `TreeNode.inverse` never cleared — `destroyed` signal is commented out. Rescan
-  produces a nearly empty tree because `scan()` skips objects still in `inverse`.
-  Dead QObjects leak for the app's lifetime.
-- `contextMenuEvent` doesn't check for `None` — right-clicking empty space crashes.
-- 'Open REPL' and 'Edit Style' context menu actions are unconnected no-ops.
-- `qtpy.shiboken` import breaks under PyQt (only exists under PySide).
-- `qcolors.white` foreground on named items is invisible on light theme.
-
-### Inspector (`inspector.py`)
-- Shows objectName, type, base type (first QtWidgets class in MRO).
-- `inspect(item)` sets QLabel text directly — no reusable data extraction.
+### Scene tree and inspector (in the gallery)
+- Gear → Scene Tree (Ctrl+L). Drag the crosshair to a widget. The button
+  keeps Qt's implicit mouse grab; the overlay is transparent to hit testing.
+  Release selects without clicking the target, Escape cancels.
+- `SceneTree.inspect_widget(obj)` shares tree selection with keyboard and mouse.
+  `Inspector.selected` is the live object for future console integration.
+- Each tree indexes widgets/layouts only while its dock is shown. Parent child
+  events reconcile removals before additions after construction; detach clears
+  the index on hide/rescan. No Python callbacks on object destruction.
+- `layout_details()` follows nested layout items: `parentWidget().layout()`
+  can name the wrong layout. Geometry, policy, actions and constraints are
+  visible; min/max width and height are editable. See `test/test_scene_tree.py`.
+- REPL and style menu entries remain disabled until wired. General property
+  editing and construction site tracking are not implemented.
 
 ### Style editor (`style_editor.py`)
 - Monaco-based QSS editor, persists to QSettings, applies to parent widget.
-- Depends on `monaco` package — heavy, optional at best.
+- Imports `monaco` only when constructed; the scene tree needs no WebEngine.
 - Only edits the parent widget's stylesheet, not per-widget.
 
 ### REPL (`repl.py`)
@@ -121,11 +114,7 @@ def eval_in_app(code: str, namespace: dict = None) -> Any:
 
 ### In-app dock refactoring
 
-- **Scene tree:** fix the `inverse` leak (P2-15), clear on rescan, re-enable
-  `destroyed` hookup with `isValid` guards. Fix `qtpy.shiboken` import with
-  `qtpy.API_NAME` guard for PyQt. Fix `contextMenuEvent` None crash. Wire the
-  'Open REPL' and 'Edit Style' menu actions to the actual dock widgets. Fix
-  `qcolors.white` → use palette text color.
+- **Scene tree:** connect the disabled REPL and style actions when available.
 - **Inspector:** call `collect_widget_info(obj)` and format the dict into
   labels instead of setting them directly. Show properties, geometry, signals
   — not just name/type/baseType.
@@ -206,16 +195,13 @@ Server shuts down in `aboutToQuit`.
 - **Persistent REPL sessions:** `/eval` is stateless per call. A persistent REPL
   maintaining namespace across calls needs session management. Defer.
 - **Monaco dependency:** make optional. Fall back to `CodeEditor` or `QPlainTextEdit`.
-- **`qtpy.shiboken` vs PyQt:** scene tree uses `isValid`/`delete` from shiboken,
-  which doesn't exist under PyQt. Need a `qtpy.API_NAME` guard or a compat shim.
+- **PyQt:** tree uses `qtpy.compat.isalive`; exercised on PySide6 only.
 
 ---
 
 ## 5. Implementation order
 
-1. **Fix scene tree bugs (P2-15):** clear `inverse` on rescan, re-enable
-   `destroyed` hookup, fix `contextMenuEvent` None crash, fix `qtpy.shiboken`
-   import, fix `qcolors.white`. Wire menu actions.
+1. **Scene tree:** picker and lifecycle fixes shipped. Integration actions remain.
 2. **Extract `collect_widget_info(obj) -> dict`** from `Inspector.inspect()`.
    Refactor inspector to call it and format the dict.
 3. **Extract `dump_scene_tree(root) -> list[dict]`** from `TreeNode.scan()`.
