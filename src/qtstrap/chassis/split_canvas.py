@@ -44,13 +44,13 @@ class SplitCanvas(QWidget):
         self._last_page = None
         self._moving = False
         self._key = f'{name}/state'
+        self._pressed = None  # QSS can send tab bar events during layout insertion.
         self._active = _Group(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._active)
         self._preview = QRubberBand(QRubberBand.Rectangle, self)
         self._preview.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self._pressed = None
         QApplication.instance().focusChanged.connect(self._focus_changed)
 
     @property

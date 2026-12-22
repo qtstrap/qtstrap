@@ -1,5 +1,6 @@
 from qtstrap import *
 import qtawesome as qta
+from qtstrap.extras.style import workbench_colors
 from .panel import Panel, Sidebar
 
 
@@ -28,7 +29,7 @@ class ActivityBar(BaseToolbar):
                 else getattr(panel, 'display_name', panel_name) or panel_name
 
             btn = QToolButton(self)
-            btn.setIcon(qta.icon(icon_name))
+            btn.icon_name = icon_name
             btn.setToolTip(display_name)
             btn.setCheckable(True)
             btn.clicked.connect(lambda checked, n=panel_name: self._on_click(n))
@@ -39,12 +40,21 @@ class ActivityBar(BaseToolbar):
 
         # Settings button (bottom)
         self.settings_btn = QToolButton(self)
-        self.settings_btn.setIcon(qta.icon('fa5s.cog'))
+        self.settings_btn.icon_name = 'fa5s.cog'
         self.settings_btn.setToolTip('Settings')
         self.settings_btn.setPopupMode(QToolButton.InstantPopup)
         self.settings_menu = QMenu()
         self.settings_btn.setMenu(self.settings_menu)
         self.addWidget(self.settings_btn)
+        self._refresh_icons()
+        if hasattr(App(), 'theme_changed'):
+            App().theme_changed.connect(self._refresh_icons)
+
+    def _refresh_icons(self):
+        colors = workbench_colors(OPTIONS.theme)
+        color = colors['activityBar.foreground'] if colors else self.palette().windowText().color().name()
+        for button in (*self._buttons.values(), self.settings_btn):
+            button.setIcon(qta.icon(button.icon_name, color=color))
 
     def _on_click(self, panel_name: str):
         visible = self._sidebar.toggle_panel(panel_name)

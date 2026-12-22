@@ -15,6 +15,7 @@ from qtstrap import *
 from qtstrap.widgets.context_menu import CMenu
 from qtstrap.chassis import Panel, Sidebar, ActivityBar, StatusBar, StatusBarItem, Page, SplitCanvas
 from qtstrap.extras.settings_model import SettingsEditor, SettingsModel
+from qtstrap.extras.style import theme_names
 from qtstrap.extras.command_palette import CommandPalette, Command
 
 from typing import Literal
@@ -443,8 +444,8 @@ class GalleryWindow(BaseMainWindow):
         self.status_bar = StatusBar(self)
 
         # Theme actions in settings menu
-        self.activity_bar.add_settings_action('Light Theme', lambda: App().change_theme('light'))
-        self.activity_bar.add_settings_action('Dark Theme', lambda: App().change_theme('dark'))
+        for key, label in theme_names().items():
+            self.activity_bar.add_settings_action(f'{label} Theme', lambda checked=False, name=key: App().change_theme(name))
         self.activity_bar.settings_menu.addSeparator()
         self.activity_bar.add_settings_action('Quit', self.close, 'Ctrl+Q')
 
@@ -460,6 +461,9 @@ class GalleryWindow(BaseMainWindow):
             Command('Gallery: Add Async Page', triggered=lambda: self.tabs.create_page('async')),
             Command('Gallery: Toggle Theme', triggered=self._toggle_theme),
         ]
+
+        for key, label in theme_names().items():
+            self.commands.append(Command(f'Theme: {label}', triggered=lambda checked=False, name=key: App().change_theme(name)))
 
         self.page_menu = self.menuBar().addAction('&Page')
         self.page_menu.setEnabled(False)

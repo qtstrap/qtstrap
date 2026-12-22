@@ -1,5 +1,6 @@
 from qtstrap import *
 from .widgets import BaseToolbar
+from .extras.style import theme_names
 import qtawesome as qta
 
 
@@ -17,8 +18,8 @@ class ThemeMenu(QMenu):
         super().__init__(parent=parent)
         self.setTitle('Theme')
 
-        self.addAction('Light').triggered.connect(lambda: QApplication.instance().change_theme('light'))
-        self.addAction('Dark').triggered.connect(lambda: QApplication.instance().change_theme('dark'))
+        for name, label in theme_names().items():
+            self.addAction(label).triggered.connect(lambda checked=False, key=name: QApplication.instance().change_theme(key))
 
 
 class BaseMainWindow(QMainWindow):

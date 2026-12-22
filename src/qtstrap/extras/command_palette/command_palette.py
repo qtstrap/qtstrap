@@ -8,6 +8,7 @@ from qtpy.compat import isalive
 
 from qtstrap import *
 from qtstrap.chassis import Page
+from qtstrap.extras.style import workbench_colors
 
 
 class CommandRegistry(QObject):
@@ -122,6 +123,14 @@ class PopupDelegate(QStyledItemDelegate):
     def get_colors(self):
         palette = QApplication.palette()
         
+        colors = workbench_colors(OPTIONS.theme)
+        if colors:
+            self.normal = QPen(QColor(colors['foreground']))
+            self.selected = QPen(palette.color(QPalette.HighlightedText))
+            self.highlight = QPen(QColor(colors['list.highlightForeground']))
+            self.background = QColor(colors['list.activeSelectionBackground'])
+            return
+
         # Normal text color from palette
         self.normal = QPen(palette.color(QPalette.WindowText))
         

@@ -1,6 +1,6 @@
 from qtstrap import *
 import qtawesome as qta
-from qtstrap.extras.style import colors
+from qtstrap.extras.style import colors, theme_family
 import json
 
 
@@ -29,7 +29,7 @@ LOG_FILTER_COLORS = {
 
 
 def get_color(key):
-    return LOG_FILTER_COLORS[OPTIONS.theme][key]
+    return LOG_FILTER_COLORS[theme_family(OPTIONS.theme)][key]
 
 
 class LoggerDelegate(QStyledItemDelegate):

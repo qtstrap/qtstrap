@@ -1,4 +1,5 @@
 from qtstrap import *
+from qtstrap.extras.style import theme_family
 
 
 def format(color, style=''):
@@ -41,7 +42,7 @@ STYLES = {
 
 
 def get_style(kind):
-    return STYLES[OPTIONS.theme][kind]
+    return STYLES[theme_family(OPTIONS.theme)][kind]
 
 
 class PythonHighlighter(QSyntaxHighlighter):

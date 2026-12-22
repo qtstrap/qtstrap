@@ -59,18 +59,15 @@ role-by-role manual, no `QStyleFactory`.
 
 ### I want my app to look like VSCode
 
-Use the built-in `vscode-dark` theme (once it lands — depends on the
-[application chassis](plans/application-chassis.md) for named widget classes):
-
-```python
-class Application(BaseApplication):
-    DEFAULT_THEME = 'vscode-dark'
-```
-
-The `vscode-dark` theme uses a palette + a QSS stylesheet that targets
-`ActivityBar`, `StatusBar`, `TabSystem`, `Sidebar`, `Panel` — the chassis
-widgets — to reproduce VSCode's visual language: flat buttons, borderless
-panels, the blue status bar, the dark activity bar.
+Two built-ins are available now: `App().change_theme('dark-modern')` or
+`App().change_theme('dark-plus')`. ThemeMenu, gallery gear and gallery
+palette expose both. BaseApplication persists the selection. Names and
+light/dark families live in `extras/style/themes.py`. `vscode.py` maps a
+subset of VS Code workbench colors to Fusion, QPalette and scoped QSS.
+Dark+ inherits the classic Dark workbench; Modern overrides it. No installed
+VS Code, extension discovery or syntax-theme importer is required. The
+`vscode-dark` identifier and registration API elsewhere in this guide are
+proposal examples, not the current API.
 
 Or register your own exotic theme with QSS:
 

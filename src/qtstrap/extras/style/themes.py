@@ -1,8 +1,6 @@
 from qtstrap import *
 
-# TODO: theme editor
-# TODO: support adding more themes
-# TODO: correctly integrate with OPTIONS.theme
+from . import vscode
 
 
 def dark() -> QPalette:
@@ -72,21 +70,36 @@ def light() -> QPalette:
 
 
 _themes = {
-    'dark': {
-        'palette': dark,
-        'style': 'fusion',
-    },
-    'light': {
-        'palette': light,
-        'style': 'windowsvista',
-    },
+    'light': dict(label='Light', palette=light, style='windowsvista'),
+    'dark': dict(label='Dark', palette=dark, style='fusion'),
+    'dark-modern': dict(label='Dark Modern', palette=dark, style='fusion', colors=vscode.DARK_MODERN),
+    'dark-plus': dict(label='Dark+', palette=dark, style='fusion', colors=vscode.DARK_PLUS),
 }
 
 
-def apply_theme(theme, widget):
-    widget.style().unpolish(widget)
+def theme_names():
+    return {name: entry['label'] for name, entry in _themes.items()}
 
-    palette = _themes[theme]['palette']()
-    widget.setPalette(palette)
-    style = _themes[theme]['style']
-    widget.setStyle(style)
+
+def theme_family(name):
+    return 'light' if _themes[name]['palette'] is light else 'dark'
+
+
+def workbench_colors(name):
+    return _themes[name].get('colors')
+
+
+def apply_theme(theme, widget):
+    entry = _themes[theme]
+    colors = workbench_colors(theme)
+    # Remove only our previous contribution. Keep any application QSS last.
+    sheet = widget.styleSheet()
+    previous = getattr(widget, '_qtstrap_theme_sheet', '')
+    if previous:
+        sheet = sheet.replace(previous, '', 1)
+    widget.setStyle(entry['style'])
+    widget.setPalette(vscode.palette(colors) if colors else entry['palette']())
+    contribution = vscode.stylesheet(colors) if colors else ''
+    widget._qtstrap_theme_sheet = contribution
+    if previous or contribution:
+        widget.setStyleSheet(contribution + sheet)
