@@ -14,9 +14,10 @@ class ActivityBar(BaseToolbar):
     `panels() -> dict` — duck typing, not isinstance(Sidebar).
     """
 
-    def __init__(self, parent, sidebar, name='activity_bar'):
+    def __init__(self, parent, sidebar, name='activity_bar', *, settings_icon='fa5s.cog', icon_scale=1.0):
         super().__init__(parent, name, location='left', size=40)
         self._sidebar = sidebar
+        self._icon_scale = icon_scale
 
         self._buttons: dict[str, QToolButton] = {}
 
@@ -40,7 +41,7 @@ class ActivityBar(BaseToolbar):
 
         # Settings button (bottom)
         self.settings_btn = QToolButton(self)
-        self.settings_btn.icon_name = 'fa5s.cog'
+        self.settings_btn.icon_name = settings_icon
         self.settings_btn.setToolTip('Settings')
         self.settings_btn.setPopupMode(QToolButton.InstantPopup)
         self.settings_menu = QMenu()
@@ -53,12 +54,17 @@ class ActivityBar(BaseToolbar):
     def _refresh_icons(self):
         colors = workbench_colors(OPTIONS.theme)
         color = colors['activityBar.foreground'] if colors else self.palette().windowText().color().name()
+        inactive = QColor(color)
+        if colors:
+            inactive.setAlphaF(0.6)
         for button in (*self._buttons.values(), self.settings_btn):
-            button.setIcon(qta.icon(button.icon_name, color=color))
+            button.setIcon(qta.icon(button.icon_name, color=inactive, color_on=color,
+                                    color_active=color, scale_factor=self._icon_scale))
 
     def _on_click(self, panel_name: str):
         visible = self._sidebar.toggle_panel(panel_name)
-        self._buttons[panel_name].setChecked(visible)
+        for name, button in self._buttons.items():
+            button.setChecked(visible and name == panel_name)
 
     @property
     def settings_menu(self):

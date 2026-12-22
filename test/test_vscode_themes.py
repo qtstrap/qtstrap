@@ -62,3 +62,41 @@ def test_workbench_themes(qapp, qtbot, monkeypatch):
         qapp.setStyleSheet(original[0])
         qapp.setStyle(original[2])
         qapp.setPalette(original[1])
+
+
+def test_gallery_appearance_survives_restart(tmp_path):
+    # Separate processes: GalleryApplication sets Qt-wide defaults on startup.
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = """
+import sys
+from qtstrap import QSettings, OPTIONS
+QSettings.setDefaultFormat(QSettings.IniFormat)
+QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, sys.argv[1])
+from gallery.main import GalleryApplication, GalleryWindow, AppInfo
+app = GalleryApplication(app_info=AppInfo)
+window = GalleryWindow()
+page = window.tabs.root.widget(3)
+size = page.editor.sections['Appearance'].rows['font_size'].control
+if sys.argv[2] == 'choose':
+    assert OPTIONS.theme == 'dark-modern'
+    assert window.activity_bar.settings_btn.icon_name == 'ph.gear-six'
+    page.theme.activated.emit(page.theme.findData('light-modern'))
+    size.setValue(11)
+    assert app.font().pointSize() == 11
+    QSettings().sync()
+else:
+    assert page.theme.currentData() == OPTIONS.theme == 'light-modern'
+    assert size.value() == app.font().pointSize() == 11
+    app.reset_appearance()
+    assert size.value() == app.font().pointSize() == 10
+    assert page.theme.currentData() == 'dark-modern'
+window.close()
+"""
+    for step in ('choose', 'restart'):
+        subprocess.run([sys.executable, '-c', script, str(tmp_path), step], check=True,
+                       cwd=Path(__file__).resolve().parents[1], timeout=20,
+                       env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen'})

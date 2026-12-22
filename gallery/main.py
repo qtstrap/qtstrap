@@ -54,7 +54,7 @@ settings = GallerySettings()
 class ExplorerPanel(Panel):
     name = 'explorer'
     display_name = 'Explorer'
-    icon_name = 'fa5s.folder'
+    icon_name = 'ph.folder-simple'
 
     def __init__(self, parent=None):
         super().__init__(parent=parent)
@@ -72,7 +72,7 @@ class ExplorerPanel(Panel):
 class SearchPanel(Panel):
     name = 'search'
     display_name = 'Search'
-    icon_name = 'fa5s.search'
+    icon_name = 'ph.magnifying-glass'
 
     def __init__(self, parent=None):
         super().__init__(parent=parent)
@@ -116,7 +116,12 @@ class AppearanceSettings(SettingsModel):
     model_config = ConfigDict(prefix='gallery/appearance')
     density: Literal['Compact', 'Comfortable', 'Spacious'] = 'Comfortable'
     show_labels: bool = True
-    font_size: int = Field(12, ge=6, le=48, title='Font size (pt)')
+    font_size: int = Field(10, ge=6, le=48, title='Font size (pt)')
+
+    def __setattr__(self, name, value):
+        super().__setattr__(name, value)
+        if name == 'font_size':
+            App().apply_font()
 
 
 class SettingsPage(Page):
@@ -127,11 +132,32 @@ class SettingsPage(Page):
         super().__init__(parent=parent)
         self.editor = SettingsEditor()
         self.editor.add('Network', NetworkSettings())
-        self.editor.add('Appearance', AppearanceSettings())
+        self.editor.add('Appearance', App().appearance)
+        self.theme = QComboBox()
+        for key, label in theme_names().items():
+            self.theme.addItem(label, key)
+        self.theme.activated.connect(lambda index: App().change_theme(self.theme.itemData(index)))
+        self.family = QFontComboBox()
+        self.family.setEditable(False)
+        self.family.activated.connect(lambda index: App().choose_font(self.family.itemText(index)))
+        App().theme_changed.connect(self._sync_appearance)
+        App().fontChanged.connect(self._sync_appearance)
+        self._sync_appearance()
         with CVBoxLayout(self) as layout:
             layout.add(QLabel('Focus Port and search for “reset” with Ctrl+Shift+P.'))
+            with layout.hbox() as row:
+                row.add(QLabel('Theme'))
+                row.add(self.theme, 1)
+                row.add(QLabel('Font'))
+                row.add(self.family, 1)
+                row.add(QPushButton('Use defaults', clicked=App().reset_appearance))
             layout.add(self.editor)
         self.setFocusProxy(self.editor)
+
+    def _sync_appearance(self):
+        self.theme.setCurrentIndex(self.theme.findData(OPTIONS.theme))
+        self.family.setCurrentFont(App().font())
+        self.editor.sections['Appearance'].rows['font_size'].refresh()
 
 
 class WelcomePage(Page):
@@ -439,7 +465,7 @@ class GalleryWindow(BaseMainWindow):
 
         # Chassis components
         self.sidebar = Sidebar(self, side='left')
-        self.activity_bar = ActivityBar(self, self.sidebar)
+        self.activity_bar = ActivityBar(self, self.sidebar, settings_icon='ph.gear-six', icon_scale=0.6)
         self.tabs = SplitCanvas(self)
         App().aboutToQuit.connect(self.tabs.save)
         self.status_bar = StatusBar(self)
@@ -508,6 +534,29 @@ class GalleryWindow(BaseMainWindow):
 
 class GalleryApplication(BaseApplication):
     ASYNC = True
+    DEFAULT_THEME = 'dark-modern'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.appearance = AppearanceSettings()
+        self.apply_font()
+
+    def apply_font(self):
+        installed = QFontDatabase.families() if qVersion().startswith('6.') else QFontDatabase().families()
+        choices = (QSettings().value('gallery/appearance/font'), 'Berkeley Mono', 'Cascadia Mono')
+        family = next((name for name in choices if name in installed), None)
+        font = QFont(family) if family else QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        font.setPointSize(self.appearance.font_size)
+        self.setFont(font)
+
+    def choose_font(self, name):
+        QSettings().setValue('gallery/appearance/font', name)
+        self.apply_font()
+
+    def reset_appearance(self):
+        QSettings().remove('gallery/appearance/font')
+        self.appearance.font_size = AppearanceSettings.model_fields['font_size'].default
+        self.change_theme(self.DEFAULT_THEME)
 
 
 def run():

@@ -7,6 +7,12 @@ summary: A deep guide to Qt's layered theming mechanisms and the qtstrap theme s
 
 # Theming Guide: How Qt Styling Actually Works, and the qtstrap Theme System Overhaul
 
+The gallery defaults to Dark Modern (`GalleryApplication.DEFAULT_THEME`),
+Phosphor activity icons and locally installed Berkeley Mono, then Cascadia
+Mono, then Qt's system fixed font. No fonts are redistributed. Gallery Settings
+changes theme, family and size live; saved choices override the defaults.
+Other apps retain `BaseApplication.DEFAULT_THEME = 'light'`.
+
 Qt theming is confusing because Qt has **four theming mechanisms stacked on top of
 each other**, with undocumented precedence rules and bad failure modes when mixed.
 This guide gives the layer model first (the mental model that makes everything

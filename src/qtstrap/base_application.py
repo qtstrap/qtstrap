@@ -25,6 +25,7 @@ class BaseApplication(QApplication):
 
     AppInfo: BaseAppInfo = None
     INSTALL_SIGNAL_HANDLERS = True
+    DEFAULT_THEME = 'light'
     ASYNC: bool | str = False  # False | True (auto) | 'qasync'
 
     _shutdown_callbacks: list = None
@@ -56,8 +57,7 @@ class BaseApplication(QApplication):
         OPTIONS.dirs = AppDirs(info.NAME, info.PUBLISHER)
         self._resolve_config()
 
-        default_theme = 'light'
-        theme = QSettings().value('theme', default_theme)
+        theme = QSettings().value('theme', self.DEFAULT_THEME)
         self.change_theme(theme)
 
         self._shutdown_callbacks = []
