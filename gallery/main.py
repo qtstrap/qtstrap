@@ -15,7 +15,7 @@ from qtstrap import *
 from qtstrap.widgets.context_menu import CMenu
 from qtstrap.chassis import Panel, Sidebar, ActivityBar, StatusBar, StatusBarItem, Page, SplitCanvas
 from qtstrap.extras.settings_model import SettingsEditor, SettingsModel
-from qtstrap.extras.style import theme_names
+from qtstrap.extras.style import theme_family, theme_names
 from qtstrap.extras.command_palette import CommandPalette, Command
 
 from typing import Literal
@@ -493,7 +493,7 @@ class GalleryWindow(BaseMainWindow):
         self.page_menu.setEnabled(page is not None)
 
     def _toggle_theme(self):
-        current = OPTIONS.theme
+        current = theme_family(OPTIONS.theme)
         new_theme = 'dark' if current == 'light' else 'light'
         App().change_theme(new_theme)
 

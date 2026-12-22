@@ -35,6 +35,7 @@ DARK_PLUS = {
     'menu.background': '#252526',
     'menu.selectionBackground': '#0078D4',
     'list.activeSelectionBackground': '#04395E',
+    'list.activeSelectionForeground': '#FFFFFF',
     'list.highlightForeground': '#2AAAFF',
     'quickInput.background': '#252526',
     'textLink.foreground': '#3794FF',
@@ -71,6 +72,136 @@ DARK_MODERN = {
 }
 
 
+# VS Code theme-solarized-dark and theme-solarized-light. Selection and
+# match text are paired for contrast in the command palette.
+SOLARIZED_DARK = {
+    'foreground': '#93A1A1',
+    'editor.background': '#002B36',
+    'editor.foreground': '#839496',
+    'activityBar.background': '#003847',
+    'activityBar.foreground': '#D6DBDB',
+    'activityBar.activeBorder': '#2AA198',
+    'sideBar.background': '#00212B',
+    'statusBar.background': '#00212B',
+    'statusBar.foreground': '#93A1A1',
+    'statusBar.border': '#00212B',
+    'editorGroupHeader.tabsBackground': '#004052',
+    'tab.activeBackground': '#002B37',
+    'tab.activeForeground': '#D6DBDB',
+    'tab.activeBorderTop': '#002B37',
+    'tab.inactiveBackground': '#004052',
+    'tab.inactiveForeground': '#93A1A1',
+    'tab.border': '#003847',
+    'panel.border': '#2B2B4A',
+    'input.background': '#003847',
+    'input.border': '#2B2B4A',
+    'input.placeholderForeground': '#627A7D',
+    'button.foreground': '#FFFFFF',
+    'menu.background': '#00212B',
+    'list.activeSelectionBackground': '#005A6F',
+    'list.activeSelectionForeground': '#FFFFFF',
+    'list.highlightForeground': '#69DBD4',
+    'quickInput.background': '#00212B',
+    'textLink.foreground': '#4CA7E8',
+}
+
+SOLARIZED_LIGHT = {
+    'foreground': '#586E75',
+    'editor.background': '#FDF6E3',
+    'editor.foreground': '#657B83',
+    'activityBar.background': '#DDD6C1',
+    'activityBar.foreground': '#584C27',
+    'activityBar.activeBorder': '#B49471',
+    'sideBar.background': '#EEE8D5',
+    'statusBar.background': '#EEE8D5',
+    'statusBar.foreground': '#586E75',
+    'statusBar.border': '#EEE8D5',
+    'editorGroupHeader.tabsBackground': '#D9D2C2',
+    'tab.activeBackground': '#FDF6E3',
+    'tab.activeForeground': '#657B83',
+    'tab.activeBorderTop': '#FDF6E3',
+    'tab.inactiveBackground': '#D3CBB7',
+    'tab.inactiveForeground': '#586E75',
+    'tab.border': '#DDD6C1',
+    'panel.border': '#DDD6C1',
+    'input.background': '#DDD6C1',
+    'input.border': '#DDD6C1',
+    'input.placeholderForeground': '#8F9B9A',
+    'button.foreground': '#FFFFFF',
+    'menu.background': '#EEE8D5',
+    'list.activeSelectionBackground': '#DFCA88',
+    'list.activeSelectionForeground': '#383B37',
+    'list.highlightForeground': '#705502',
+    'quickInput.background': '#EEE8D5',
+    'textLink.foreground': '#176695',
+}
+
+# rokoroku/vscode-theme-darcula 1.2.3. Its white overlays are composited
+# over #242424 here, not handed to QColor as ARGB.
+DARCULA = {
+    'foreground': '#CCCCCC',
+    'editor.background': '#242424',
+    'editor.foreground': '#CCCCCC',
+    'activityBar.background': '#3A3A3A',
+    'activityBar.foreground': '#CCCCCC',
+    'activityBar.activeBorder': '#0C7D9D',
+    'sideBar.background': '#242424',
+    'statusBar.background': '#3A3A3A',
+    'statusBar.foreground': '#CCCCCC',
+    'statusBar.border': '#3A3A3A',
+    'editorGroupHeader.tabsBackground': '#242424',
+    'tab.activeBackground': '#3A3A3A',
+    'tab.activeForeground': '#CCCCCC',
+    'tab.activeBorderTop': '#3A3A3A',
+    'tab.inactiveBackground': '#2D2D2D',
+    'tab.inactiveForeground': '#AAAAAA',
+    'tab.border': '#313335',
+    'panel.border': '#414345',
+    'input.background': '#3C3F41',
+    'input.border': '#525557',
+    'input.placeholderForeground': '#999999',
+    'button.foreground': '#FFFFFF',
+    'menu.background': '#242424',
+    'list.activeSelectionBackground': '#213B6F',
+    'list.activeSelectionForeground': '#FFFFFF',
+    'list.highlightForeground': '#FFB477',
+    'quickInput.background': '#303030',
+    'textLink.foreground': '#589DF6',
+}
+
+# VS Code theme-defaults/themes/light_modern.json.
+LIGHT_MODERN = {
+    'foreground': '#3B3B3B',
+    'editor.background': '#FFFFFF',
+    'editor.foreground': '#3B3B3B',
+    'activityBar.background': '#F8F8F8',
+    'activityBar.foreground': '#1F1F1F',
+    'activityBar.activeBorder': '#005FB8',
+    'sideBar.background': '#F8F8F8',
+    'statusBar.background': '#F8F8F8',
+    'statusBar.foreground': '#3B3B3B',
+    'statusBar.border': '#E5E5E5',
+    'editorGroupHeader.tabsBackground': '#F8F8F8',
+    'tab.activeBackground': '#FFFFFF',
+    'tab.activeForeground': '#3B3B3B',
+    'tab.activeBorderTop': '#005FB8',
+    'tab.inactiveBackground': '#F8F8F8',
+    'tab.inactiveForeground': '#616161',
+    'tab.border': '#E5E5E5',
+    'panel.border': '#E5E5E5',
+    'input.background': '#FFFFFF',
+    'input.border': '#CECECE',
+    'input.placeholderForeground': '#767676',
+    'button.foreground': '#FFFFFF',
+    'menu.background': '#F8F8F8',
+    'list.activeSelectionBackground': '#E8E8E8',
+    'list.activeSelectionForeground': '#000000',
+    'list.highlightForeground': '#005FB8',
+    'quickInput.background': '#F8F8F8',
+    'textLink.foreground': '#005FB8',
+}
+
+
 def palette(colors):
     result = QPalette()
     roles = {
@@ -81,7 +212,7 @@ def palette(colors):
         QPalette.Light: 'input.border', QPalette.Midlight: 'input.background',
         QPalette.Mid: 'panel.border', QPalette.Dark: 'sideBar.background',
         QPalette.Shadow: 'activityBar.background', QPalette.BrightText: 'button.foreground',
-        QPalette.Highlight: 'list.activeSelectionBackground', QPalette.HighlightedText: 'button.foreground',
+        QPalette.Highlight: 'list.activeSelectionBackground', QPalette.HighlightedText: 'list.activeSelectionForeground',
         QPalette.ToolTipBase: 'menu.background', QPalette.ToolTipText: 'foreground',
         QPalette.Link: 'textLink.foreground', QPalette.LinkVisited: 'textLink.foreground',
     }
@@ -94,29 +225,18 @@ def palette(colors):
 
 def stylesheet(c):
     return f"""
-    QMenuBar {{ background: {c['titleBar.activeBackground']}; }}
-    QMenu {{ background: {c['menu.background']}; border: 1px solid {c['panel.border']}; }}
-    QMenu::item:selected, QMenuBar::item:selected {{ background: {c['menu.selectionBackground']}; color: white; }}
     ActivityBar {{ background: {c['activityBar.background']}; border: none; }}
-    ActivityBar QToolButton {{ border: none; border-left: 2px solid transparent; padding: 4px; }}
-    ActivityBar QToolButton:checked {{ border-left-color: {c['activityBar.activeBorder']}; }}
-    QToolButton:hover {{ background: {c['input.background']}; }}
-    Sidebar, Sidebar QTreeView, Sidebar QListView {{ background: {c['sideBar.background']}; border: none; }}
+    ActivityBar > QToolButton {{ border: none; border-left: 2px solid transparent; padding: 4px; }}
+    ActivityBar > QToolButton:checked {{ border-left-color: {c['activityBar.activeBorder']}; }}
+    ActivityBar > QToolButton:hover {{ background: {c['input.background']}; }}
+    Sidebar {{ background: {c['sideBar.background']}; border: none; }}
     StatusBar {{ background: {c['statusBar.background']}; border-top: 1px solid {c['statusBar.border']}; }}
     StatusBar QLabel {{ color: {c['statusBar.foreground']}; }}
     TabPanel::pane {{ border: none; border-top: 1px solid {c['tab.border']}; }}
-    TabPanel QTabBar {{ background: {c['editorGroupHeader.tabsBackground']}; }}
-    TabPanel QTabBar::tab {{ background: {c['tab.inactiveBackground']}; color: {c['tab.inactiveForeground']};
+    TabPanel > QTabBar {{ background: {c['editorGroupHeader.tabsBackground']}; }}
+    TabPanel > QTabBar::tab {{ background: {c['tab.inactiveBackground']}; color: {c['tab.inactiveForeground']};
         border-top: 2px solid transparent; border-right: 1px solid {c['tab.border']}; padding: 7px 12px; }}
-    TabPanel QTabBar::tab:selected {{ background: {c['tab.activeBackground']}; color: {c['tab.activeForeground']};
+    TabPanel > QTabBar::tab:selected {{ background: {c['tab.activeBackground']}; color: {c['tab.activeForeground']};
         border-top-color: {c['tab.activeBorderTop']}; }}
-    QLineEdit, QAbstractSpinBox, QComboBox {{ background: {c['input.background']}; color: {c['input.foreground']};
-        border: 1px solid {c['input.border']}; padding: 3px; }}
-    QLineEdit:focus, QAbstractSpinBox:focus, QComboBox:focus {{ border-color: {c['focusBorder']}; }}
-    QPushButton:enabled {{ background: {c['button.background']}; color: {c['button.foreground']}; border: none; padding: 5px 12px; }}
-    QPushButton:enabled:hover {{ background: {c['button.hoverBackground']}; }}
-    QPushButton:enabled:pressed {{ background: {c['list.activeSelectionBackground']}; }}
-    QGroupBox {{ border: 1px solid {c['panel.border']}; margin-top: 1.1em; padding-top: 5px; }}
-    QGroupBox::title {{ subcontrol-origin: margin; left: 6px; }}
     #CommandPalette, #CommandPalette QListView {{ background: {c['quickInput.background']}; }}
     """

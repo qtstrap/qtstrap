@@ -59,9 +59,12 @@ role-by-role manual, no `QStyleFactory`.
 
 ### I want my app to look like VSCode
 
-Two built-ins are available now: `App().change_theme('dark-modern')` or
-`App().change_theme('dark-plus')`. ThemeMenu, gallery gear and gallery
-palette expose both. BaseApplication persists the selection. Names and
+Use `App().change_theme('dark-modern')`. Other built-ins: `dark-plus`,
+`solarized-dark`, `solarized-light`, `darcula` and `light-modern`. All are
+available in ThemeMenu, the gallery gear and the command palette. Keep QSS
+on Qtstrap chrome; let Fusion and QPalette handle stock controls. In
+particular `TabPanel > QTabBar` excludes tabs inside application pages;
+a descendant selector would repaint those too. BaseApplication persists the selection. Names and
 light/dark families live in `extras/style/themes.py`. `vscode.py` maps a
 subset of VS Code workbench colors to Fusion, QPalette and scoped QSS.
 Dark+ inherits the classic Dark workbench; Modern overrides it. No installed

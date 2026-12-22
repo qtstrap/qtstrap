@@ -74,6 +74,10 @@ _themes = {
     'dark': dict(label='Dark', palette=dark, style='fusion'),
     'dark-modern': dict(label='Dark Modern', palette=dark, style='fusion', colors=vscode.DARK_MODERN),
     'dark-plus': dict(label='Dark+', palette=dark, style='fusion', colors=vscode.DARK_PLUS),
+    'solarized-dark': dict(label='Solarized Dark', palette=dark, style='fusion', colors=vscode.SOLARIZED_DARK),
+    'solarized-light': dict(label='Solarized Light', palette=light, style='fusion', colors=vscode.SOLARIZED_LIGHT),
+    'darcula': dict(label='Darcula', palette=dark, style='fusion', colors=vscode.DARCULA),
+    'light-modern': dict(label='Light Modern', palette=light, style='fusion', colors=vscode.LIGHT_MODERN),
 }
 
 
