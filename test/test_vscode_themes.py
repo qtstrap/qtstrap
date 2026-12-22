@@ -14,7 +14,7 @@ def test_workbench_themes(qapp, qtbot, monkeypatch):
     qtbot.addWidget(menu)
     try:
         qapp.setStyleSheet(local)
-        for name, label, base, status in [
+        for name, label, window, status in [
             ('dark-modern', 'Dark Modern', '#1f1f1f', '#181818'),
             ('dark-plus', 'Dark+', '#1e1e1e', '#007acc'),
             ('solarized-dark', 'Solarized Dark', '#002b36', '#00212b'),
@@ -27,6 +27,8 @@ def test_workbench_themes(qapp, qtbot, monkeypatch):
             assert chosen[-1] == name
             monkeypatch.setattr(OPTIONS, 'theme', name)
             apply_theme(name, qapp)
+            assert qapp.palette().window().color().name() == window
+            base = '#313131' if name == 'dark-modern' else window
             assert qapp.palette().base().color().name() == base
             sheet = qapp.styleSheet()
             assert sheet.endswith(local)

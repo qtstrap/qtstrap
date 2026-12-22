@@ -202,11 +202,11 @@ LIGHT_MODERN = {
 }
 
 
-def palette(colors):
+def palette(colors, *, base='editor.background'):
     result = QPalette()
     roles = {
         QPalette.Window: 'editor.background', QPalette.WindowText: 'foreground',
-        QPalette.Base: 'editor.background', QPalette.Text: 'editor.foreground',
+        QPalette.Base: base, QPalette.Text: 'editor.foreground',
         QPalette.AlternateBase: 'input.background', QPalette.PlaceholderText: 'input.placeholderForeground',
         QPalette.Button: 'input.background', QPalette.ButtonText: 'foreground',
         QPalette.Light: 'input.border', QPalette.Midlight: 'input.background',

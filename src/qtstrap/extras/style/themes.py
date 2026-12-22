@@ -102,7 +102,8 @@ def apply_theme(theme, widget):
     if previous:
         sheet = sheet.replace(previous, '', 1)
     widget.setStyle(entry['style'])
-    widget.setPalette(vscode.palette(colors) if colors else entry['palette']())
+    base = 'input.background' if theme == 'dark-modern' else 'editor.background'
+    widget.setPalette(vscode.palette(colors, base=base) if colors else entry['palette']())
     contribution = vscode.stylesheet(colors) if colors else ''
     widget._qtstrap_theme_sheet = contribution
     if previous or contribution:
