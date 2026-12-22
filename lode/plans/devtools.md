@@ -40,6 +40,13 @@ devtools as a declarative flag), [new-utilities.md](new-utilities.md) §1
   Release selects without clicking the target, Escape cancels.
 - `SceneTree.inspect_widget(obj)` shares tree selection with keyboard and mouse.
   `Inspector.selected` is the live object for future console integration.
+- Inspector → Construction reads Python allocation stacks, newest frame first.
+  Run `python -X tracemalloc=16 -m gallery.main` or have the application call
+  `tracemalloc.start(16)` before creating widgets (including in packaged builds).
+  Qtstrap never starts or stops process-wide tracing itself. Native Qt children
+  show the nearest Python-created ancestor's stack, not the wrapper lookup.
+  Only existing absolute paths link to VS Code: frozen builds can retain line
+  numbers but omit the source, and relative names need not refer to the cwd.
 - Each tree indexes widgets/layouts only while its dock is shown. Parent child
   events reconcile removals before additions after construction; detach clears
   the index on hide/rescan. No Python callbacks on object destruction.

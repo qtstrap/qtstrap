@@ -1,6 +1,38 @@
-from qtstrap import *
+import linecache
+import tracemalloc
+from html import escape
 from inspect import getmodule
+from pathlib import Path
+
+from qtpy import PYSIDE_VERSION
 from qtpy.compat import isalive
+from qtstrap import *
+
+if PYSIDE_VERSION:
+    from qtpy.shiboken import createdByPython as _created_by_python
+else:
+    from qtpy.sip import ispycreated as _created_by_python
+
+
+def construction_trace(obj):
+    # Native children get a Python wrapper on first access. Its stack would
+    # point into the inspector rather than the code that built the widget.
+    while obj is not None and not _created_by_python(obj):
+        obj = obj.parent()
+    return obj, tracemalloc.get_object_traceback(obj) if obj is not None else None
+
+
+def _source_frame(frame):
+    path = Path(frame.filename)
+    # Frozen apps can report paths relative to a build tree, not the cwd.
+    if not path.is_absolute() or not path.is_file():
+        return f'<p>{escape(frame.filename)}:{frame.lineno}</p>'
+    label = escape(f'{path.name}:{frame.lineno}')
+    url = QUrl('vscode://file')
+    url.setPath(f'{QUrl.fromLocalFile(str(path)).path()}:{frame.lineno}')
+    line = linecache.getline(frame.filename, frame.lineno).strip()
+    return (f'<p><a href="{escape(url.toString(QUrl.FullyEncoded))}" title="{escape(str(path))}">{label}</a>'
+            f'<br><code>{escape(line)}</code></p>')
 
 
 def _size(size):
@@ -77,12 +109,32 @@ class Inspector(QWidget):
             with layout.hbox(margins=0):
                 layout.add(QLabel('Base Type:'))
                 layout.add(self.base_type)
-            layout.add(self.details, 1)
+            self.construction = QTextBrowser(openExternalLinks=True)
+            tabs = QTabWidget()
+            tabs.addTab(self.details, 'Details')
+            tabs.addTab(self.construction, 'Construction')
+            layout.add(tabs, 1)
+
+    def _show_construction(self):
+        if self.selected is None:
+            self.construction.clear()
+        elif not tracemalloc.is_tracing():
+            self.construction.setPlainText(
+                'Launch with python -X tracemalloc=16 or call tracemalloc.start(16) before building the UI.'
+            )
+        else:
+            owner, trace = construction_trace(self.selected)
+            if not trace:
+                self.construction.setPlainText('No Python construction stack was recorded for this object.')
+                return
+            heading = '' if owner is self.selected else f'<b>Parent: {escape(type(owner).__name__)}</b>'
+            self.construction.setHtml(heading + ''.join(_source_frame(frame) for frame in reversed(trace)))
 
     def inspect(self, item):
         if self.selected is not None and isalive(self.selected):
             self.selected.removeEventFilter(self)
         self.selected = item.obj if item is not None else None
+        self._show_construction()
         self._populate()
         if item is None:
             self.obj_name.clear()

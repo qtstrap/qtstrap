@@ -1,6 +1,11 @@
-from qtpy.QtCore import Qt, QPoint
+import tracemalloc
+from pathlib import Path
+from types import SimpleNamespace
+
+from qtpy.QtCore import Qt, QPoint, QUrl
 from qtpy.QtWidgets import QHBoxLayout, QMainWindow, QPushButton, QVBoxLayout, QWidget
-from qtstrap.extras.devtools.inspector import layout_details
+from qtpy.QtWidgets import QLineEdit, QSpinBox
+from qtstrap.extras.devtools.inspector import Inspector, _source_frame, layout_details
 from qtstrap.extras.devtools import SceneTreeDockWidget
 
 
@@ -40,6 +45,39 @@ def test_drag_inspects_without_clicking(qtbot):
     qtbot.keyClick(picker, Qt.Key_Escape)
     qtbot.mouseRelease(picker, Qt.LeftButton, pos=pos)
     assert picker.overlay is None and inspector.selected is window
+
+
+def test_construction_stack(qtbot):
+    inspector = Inspector()
+    qtbot.addWidget(inspector)
+    view = inspector.construction
+    already_tracing = tracemalloc.is_tracing()
+    if not already_tracing:
+        inspector.inspect(SimpleNamespace(obj=inspector.details))
+        assert '-X tracemalloc=16' in view.toPlainText()
+        tracemalloc.start(4)
+    try:
+        spin = QSpinBox()
+        qtbot.addWidget(spin)
+        inspector.inspect(SimpleNamespace(obj=spin))
+        site, source = view.toPlainText().splitlines()[:2]
+        assert site.startswith('test_scene_tree.py:') and source == 'spin = QSpinBox()'
+        url = QUrl(view.document().firstBlock().begin().fragment().charFormat().anchorHref())
+        assert url.scheme() == 'vscode' and url.host() == 'file'
+        assert url.path() == QUrl.fromLocalFile(str(Path(__file__).resolve())).path() + ':' + site.split(':')[-1]
+        inspector.inspect(SimpleNamespace(obj=spin.findChild(QLineEdit)))
+        assert view.toPlainText().splitlines()[:3] == ['Parent: QSpinBox', site, source]
+        inspector.inspect(None)
+        assert not view.toPlainText()
+    finally:
+        if not already_tracing:
+            tracemalloc.stop()
+
+
+def test_frozen_frame_does_not_link_to_unrelated_local_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'main.py').write_text('wrong file')
+    assert _source_frame(SimpleNamespace(filename='main.py', lineno=6)) == '<p>main.py:6</p>'
 
 
 def test_inspector_reports_nested_layout(qtbot):
