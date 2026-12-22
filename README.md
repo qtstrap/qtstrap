@@ -5,6 +5,7 @@
 [![pypi version](https://img.shields.io/pypi/v/qtstrap.svg)](https://pypi.org/project/qtstrap/)
 [![PyPI status](https://img.shields.io/pypi/status/qtstrap.svg)](https://github.com/qtstrap/qtstrap)
 
+![Dragging tabs into three panes and back into one with SplitCanvas in the Qtstrap gallery](https://raw.githubusercontent.com/qtstrap/qtstrap/master/docs/split-canvas.gif)
 
 Qt is excellent, but it's also enormous. There's a lot of topics, and many of them have hidden gotchas. PySide and PyQt are also excellent, letting us leverage the powerful Qt libraries from up in the clouds in PythonLand, but this arrangement has its own gotchas.
 
