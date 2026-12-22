@@ -47,6 +47,39 @@ def test_drag_inspects_without_clicking(qtbot):
     assert picker.overlay is None and inspector.selected is window
 
 
+def test_gallery_trace_switch(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    script = '''
+import sys, tracemalloc
+from qtstrap import QSettings
+from gallery.main import GalleryApplication, GalleryWindow, AppInfo
+QSettings.setDefaultFormat(QSettings.IniFormat)
+QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, sys.argv[1])
+tracemalloc.stop()
+expected = int(sys.argv[2])
+if expected == 4:
+    tracemalloc.start(4)
+app = GalleryApplication(app_info=AppInfo)
+assert sys.argv[3:] == ['document', '--', '--trace-widgets']
+window = GalleryWindow()
+assert tracemalloc.is_tracing() == bool(expected)
+if expected:
+    assert tracemalloc.get_traceback_limit() == expected
+    assert tracemalloc.get_object_traceback(window) is not None
+window.close()
+'''
+    for depth in (0, 16, 4):
+        flags = ['--trace-widgets'] if depth else []
+        subprocess.run(
+            [sys.executable, '-c', script, str(tmp_path), str(depth), *flags, 'document', '--', '--trace-widgets'],
+            cwd=Path(__file__).resolve().parents[1], env={**os.environ, 'QT_QPA_PLATFORM': 'offscreen'},
+            check=True, timeout=20,
+        )
+
+
 def test_construction_stack(qtbot):
     inspector = Inspector()
     qtbot.addWidget(inspector)
@@ -54,7 +87,7 @@ def test_construction_stack(qtbot):
     already_tracing = tracemalloc.is_tracing()
     if not already_tracing:
         inspector.inspect(SimpleNamespace(obj=inspector.details))
-        assert '-X tracemalloc=16' in view.toPlainText()
+        assert '--trace-widgets' in view.toPlainText()
         tracemalloc.start(4)
     try:
         spin = QSpinBox()

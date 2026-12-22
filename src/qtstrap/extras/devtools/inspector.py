@@ -120,7 +120,7 @@ class Inspector(QWidget):
             self.construction.clear()
         elif not tracemalloc.is_tracing():
             self.construction.setPlainText(
-                'Launch with python -X tracemalloc=16 or call tracemalloc.start(16) before building the UI.'
+                'Restart the application with --trace-widgets to record construction stacks.'
             )
         else:
             owner, trace = construction_trace(self.selected)

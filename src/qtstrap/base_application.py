@@ -31,6 +31,15 @@ class BaseApplication(QApplication):
     _shutdown_callbacks: list = None
 
     def __init__(self, app_info: BaseAppInfo = None) -> None:
+        # Consume our switch before Qt and any downstream application parser.
+        end = sys.argv.index('--') if '--' in sys.argv else len(sys.argv)
+        if '--trace-widgets' in sys.argv[1:end]:
+            import tracemalloc
+
+            sys.argv[1:end] = [arg for arg in sys.argv[1:end] if arg != '--trace-widgets']
+            if not tracemalloc.is_tracing():
+                tracemalloc.start(16)
+
         super().__init__(sys.argv)
 
         if self.INSTALL_SIGNAL_HANDLERS:
