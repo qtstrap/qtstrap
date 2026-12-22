@@ -52,7 +52,7 @@ class BaseMainWindow(QMainWindow):
     def create_statusbar(self):
         self.statusbar = BaseToolbar(self, 'statusbar', location='bottom', size=30)
 
-        icon = qta.icon('fa.gear', color='gray')
+        icon = qta.icon('fa5s.cog', color='gray')
         self.settings_btn = QToolButton(self.statusbar, icon=icon)
         self.settings_menu = SettingsMenu()
         self.settings_btn.setMenu(self.settings_menu)

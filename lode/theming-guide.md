@@ -203,7 +203,9 @@ Custom delegates and widgets are invisible to all three layers above. Rules:
 Current violations, all found in review: `PopupDelegate.get_colors` hardcodes
 selected-white and cyan (bugfix plan P2-14); `SceneTreeWidgetItem` sets
 `qcolors.white` foreground — **invisible text on the light theme**; qtawesome
-icons created with literal colors (`qta.icon('fa.gear', color='gray')`).
+icons created with literal colors (`qta.icon('fa5s.cog', color='gray')`).
+QtAwesome 1.4.2 no longer includes the FA4 `fa` prefix. Use `fa5s` or
+`msc` (Codicons) for compatibility with the 1.3.1 minimum.
 
 ### Special case: qtawesome icons
 
